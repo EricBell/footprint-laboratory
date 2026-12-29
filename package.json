@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.core.json && tsc -p tsconfig.test.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "session": "node scripts/session-summary.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

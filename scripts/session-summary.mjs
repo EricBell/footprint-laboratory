@@ -1,0 +1,57 @@
+// Prints a generated session's numbers: npm run session -- [seed] [symbol]
+import { performance } from 'node:perf_hooks';
+import { runnerImport } from 'vite';
+
+const seed = Number(process.argv[2] ?? 1);
+const symbol = process.argv[3] ?? 'SPY';
+const { module: engine } = await runnerImport('/src/engine/index.ts');
+
+const config = engine.getSymbolConfig(symbol);
+const today = new Date().toISOString().slice(0, 10);
+const started = performance.now();
+const session = engine.generateSession(seed, config, today);
+const ms = performance.now() - started;
+const { tape, days } = session;
+const price = (t) => engine.formatPrice(t, config.tickSize);
+
+console.log(`${config.symbol}  session ${seed}  generator ${session.generatorVersion}`);
+console.log(`${tape.length.toLocaleString('en-US')} rows in ${ms.toFixed(0)} ms`);
+console.log(`tape hash ${engine.tapeHash(tape)}\n`);
+console.log(
+  'day  date         open    high    low     close   volume   3min vol (median)  3min range',
+);
+
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+for (const day of days) {
+  const index = tape.secIndex.get(day.dayIndex);
+  let high = -Infinity;
+  let low = Infinity;
+  let total = 0;
+  const volumes = [];
+  const ranges = [];
+  for (let start = 0; start < engine.RTH_SECONDS; start += 180) {
+    let barHigh = -Infinity;
+    let barLow = Infinity;
+    let volume = 0;
+    for (let i = index[start]; i < index[start + 180]; i++) {
+      volume += tape.bidVol[i] + tape.askVol[i];
+      barHigh = Math.max(barHigh, tape.price[i]);
+      barLow = Math.min(barLow, tape.price[i]);
+    }
+    volumes.push(volume);
+    ranges.push(barHigh - barLow);
+    high = Math.max(high, barHigh);
+    low = Math.min(low, barLow);
+    total += volume;
+  }
+  console.log(
+    [
+      String(day.dayIndex).padStart(3),
+      day.date,
+      ...[day.open, high, low, day.close].map((t) => price(t).padStart(7)),
+      `${(total / 1e6).toFixed(1)}M`.padStart(7),
+      `${(median(volumes) / 1e3).toFixed(0)}K`.padStart(8),
+      `$${price(median(ranges))}`.padStart(19),
+    ].join(' '),
+  );
+}

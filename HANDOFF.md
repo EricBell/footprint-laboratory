@@ -182,7 +182,8 @@ interface Tape {
   day: Int8Array; sec: Uint16Array; price: Int32Array;
   bidVol: Uint32Array; askVol: Uint32Array;   // shares by aggressive sellers / buyers
   secIndex: Map<number /*day*/, Uint32Array>; // offset of the first row of each second
-}
+  last: Map<number /*day*/, Int32Array>;      // last traded price of each second (candle open/close;
+}                                             // rows within a second are ordered by price, not time)
 
 interface L3Order {
   id: number; day: number; ms: number;        // ms since 09:30 (dialog shows hh:mm:ss)

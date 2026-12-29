@@ -404,8 +404,8 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | Chunk | Issue | State |
 |---|---|---|
 | 01 Scaffold | #2 | Done |
-| 02 Engine primitives | #4 | In review |
-| 03 Tape + generator v0 | — | Not started |
+| 02 Engine primitives | #4 | Done |
+| 03 Tape + generator v0 | #6 | In review |
 | 04 Worker + bootstrap | — | Not started |
 | 05 Bar builder + strip | — | Not started |
 | 06 Footprint marks | — | Not started |
