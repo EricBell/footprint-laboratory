@@ -16,7 +16,7 @@ Requirement numbers below (R1–R27) are the ones in section 8 of the requiremen
 |---|---|---|
 | Language | TypeScript everywhere | One language for the engine, the analytics and the UI. The engine also runs in a Web Worker. |
 | Runtime | Browser only, no backend server | Everything is synthetic and there is one user, so no server is needed. Runs the same on Windows 11, Linux and WSL. |
-| Build/dev | Vite + Node 20 LTS | `npm install && npm start` opens `http://localhost:5173`. `start.cmd` and `start.sh` wrap it. |
+| Build/dev | Vite + Node 22 LTS or later (Vitest 5 needs ≥ 22.12) | `npm install && npm start` opens `http://localhost:5173`. `start.cmd` and `start.sh` wrap it. |
 | UI framework | React 18 + Zustand | For the chrome only: top bar, dialogs, panels. The chart itself is not React. |
 | Chart rendering | Custom Canvas 2D renderer | No charting library draws a TTG-style footprint (bid×ask cells, gold box, tags, bubbles). A canvas we control is how we get "looks very much like the images" (R3). |
 | Market generation | Generate the whole session up front, in a Web Worker | Keeps sessions repeatable (R14), makes replay simple (R21) and keeps the answer key hidden (R26). The trainee's actions can never change the market. |
