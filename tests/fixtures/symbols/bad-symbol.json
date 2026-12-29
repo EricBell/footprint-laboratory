@@ -1,0 +1,15 @@
+{
+  "symbol": "SPY",
+  "tickSize": "0.01",
+  "startPrice": 738.505,
+  "avgDailyVolume": 45000000,
+  "dailyVolatility": 0.008,
+  "intradayVolumeCurve": [2.2, 1.6, 1.3],
+  "printSize": { "min": 100, "mode": 50, "max": 5000 },
+  "institutional": { "clipSizes": [500, 600], "ordersPerCluster": [20, 4] },
+  "iceberg": { "clipSize": 2000, "ordersRange": [15, 60] },
+  "levelHitTolerance": 2,
+  "reversalTicks": 10,
+  "defaultTickMultiplier": 3,
+  "tickSzie": 0.01
+}

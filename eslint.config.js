@@ -60,7 +60,7 @@ export default tseslint.config(
     },
     settings: {
       'import/resolver': {
-        typescript: { project: './tsconfig.app.json' },
+        typescript: { project: './tsconfig.test.json' },
       },
     },
     rules: {
