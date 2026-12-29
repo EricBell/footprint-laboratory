@@ -1,0 +1,107 @@
+/**
+ * The settings-file format for one symbol (HANDOFF §4, §12).
+ *
+ * `symbols/<sym>.json` is checked against this schema when it loads. JSON has no
+ * comments, so each field's notes live in its `.describe()` text here.
+ */
+import { z } from 'zod';
+import { VOLUME_BUCKETS } from '../time';
+import { isOnTickGrid } from '../price';
+
+/** Tick multipliers the footprint offers (HANDOFF §6.1). */
+export const TICK_MULTIPLIERS = [1, 2, 4, 5, 10, 20] as const;
+
+const positiveInt = z.number().int().positive();
+
+/** [min, max] pair of positive integers with min <= max. */
+const intRange = z
+  .tuple([positiveInt, positiveInt])
+  .refine(([lo, hi]) => lo <= hi, { message: 'first value must be <= second value' });
+
+export const SymbolConfigSchema = z
+  .object({
+    symbol: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9.]{0,9}$/, 'must be an upper-case ticker, e.g. "SPY"')
+      .describe('Ticker shown in the symbol box and watermark, e.g. "SPY".'),
+    name: z.string().min(1).describe('Full name shown under the watermark.'),
+    tickSize: z.number().positive().describe('Price increment in dollars. SPY: 0.01.'),
+    startPrice: z
+      .number()
+      .positive()
+      .describe('Price in dollars the oldest history day opens near. Must sit on the tick grid.'),
+    avgDailyVolume: positiveInt.describe(
+      'Shares per RTH day. Tune so 3min bars land around 85K–400K (Figure 1).',
+    ),
+    dailyVolatility: z
+      .number()
+      .positive()
+      .max(0.2)
+      .describe('Typical daily move as a fraction of price, e.g. 0.008 = 0.8%.'),
+    intradayVolumeCurve: z
+      .array(z.number().positive())
+      .length(VOLUME_BUCKETS)
+      .describe(
+        `Relative volume for each 15-minute bucket from 09:30 to 16:00 (${VOLUME_BUCKETS} values). U-shaped for equities.`,
+      ),
+    printSize: z
+      .object({ min: positiveInt, mode: positiveInt, max: positiveInt })
+      .strict()
+      .refine((p) => p.min <= p.mode && p.mode <= p.max, {
+        message: 'need min <= mode <= max',
+      })
+      .describe('Size of an ordinary print in shares: smallest, most common, largest.'),
+    institutional: z
+      .object({
+        clipSizes: z.array(positiveInt).min(1),
+        ordersPerCluster: intRange,
+      })
+      .strict()
+      .describe(
+        'Large-order clusters: share sizes of each order (Figure 3: 500/600) and orders per cluster.',
+      ),
+    iceberg: z
+      .object({
+        clipSize: positiveInt,
+        ordersRange: intRange,
+      })
+      .strict()
+      .describe(
+        'Iceberg refills: shares per visible clip (Figure 4: 2,000) and refills per iceberg.',
+      ),
+    levelHitTolerance: z
+      .number()
+      .int()
+      .nonnegative()
+      .describe('Ticks within which price counts as touching a S/R level. Default 2 ($0.02).'),
+    reversalTicks: positiveInt.describe(
+      'Ticks price must move away from a turn for it to count as a S/R hit (HANDOFF §6.3).',
+    ),
+    defaultTickMultiplier: z
+      .number()
+      .refine((m) => (TICK_MULTIPLIERS as readonly number[]).includes(m), {
+        message: `must be one of ${TICK_MULTIPLIERS.join(', ')}`,
+      })
+      .describe('Ticks per footprint row when the chart opens.'),
+  })
+  .strict()
+  .refine((c) => isOnTickGrid(c.startPrice, c.tickSize), {
+    message: 'startPrice must be a whole number of ticks',
+    path: ['startPrice'],
+  });
+
+export type SymbolConfig = z.infer<typeof SymbolConfigSchema>;
+
+/**
+ * Validates raw parsed JSON. On failure throws an Error that names the file and
+ * lists every problem as `field.path: message`.
+ */
+export function parseSymbolConfig(raw: unknown, source: string): SymbolConfig {
+  const result = SymbolConfigSchema.safeParse(raw);
+  if (result.success) return result.data;
+  const lines = result.error.issues.map((issue) => {
+    const path = issue.path.length > 0 ? issue.path.join('.') : '(root)';
+    return `  - ${path}: ${issue.message}`;
+  });
+  throw new Error(`Invalid symbol settings in ${source}:\n${lines.join('\n')}`);
+}
