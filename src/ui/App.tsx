@@ -1,8 +1,22 @@
+import { useEffect } from 'react';
+import { useSessionStore } from '../state';
+import { DebugPanel } from './DebugPanel';
+import { LoadingScreen } from './LoadingScreen';
+
 export function App() {
+  const status = useSessionStore((s) => s.status);
+  const seed = useSessionStore((s) => s.seed);
+  const load = useSessionStore((s) => s.load);
+
+  useEffect(() => {
+    const state = useSessionStore.getState();
+    if (state.status === 'idle') void load(state.seed);
+  }, [load]);
+
   return (
-    <main className="placeholder">
-      <h1>Footprint Lab</h1>
-      <p>Scaffold is running. The chart arrives in later chunks.</p>
+    <main>
+      <DebugPanel />
+      {(status === 'idle' || status === 'loading') && <LoadingScreen seed={seed} />}
     </main>
   );
 }
