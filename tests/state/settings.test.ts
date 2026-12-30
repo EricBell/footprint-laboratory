@@ -39,6 +39,20 @@ describe('settings store', () => {
     expect(store.getState().layers.strip).toBe(false);
   });
 
+  it('keeps the indicator choices, which Reset leaves alone', async () => {
+    const { storage } = memory();
+    const first = createSettingsStore(storage);
+    first.getState().setEma({ period: 500, visible: false });
+    first.getState().setVwap({ added: false });
+    first.getState().resetFootprint();
+    const second = createSettingsStore(storage);
+    await second.getState().hydrate();
+    expect(second.getState().indicators).toEqual({
+      ema: { added: true, visible: false, period: 200 },
+      vwap: { added: false, visible: true },
+    });
+  });
+
   it('keeps values in range', () => {
     const store = createSettingsStore(memory().storage);
     store.getState().setFootprint({ imbalanceRatio: 9, minImbalanceVol: -5 });

@@ -3,7 +3,12 @@ import {
   BarCache,
   TICK_MULTIPLIERS,
   buildStrip,
+  DEFAULT_EMA_PERIOD,
+  ema,
+  openingRangeHigh,
+  vwapBySecond,
   type Bar,
+  type OpeningRangeHigh,
   type Revealed,
   type StripCell,
   type TickMultiplier,
@@ -19,6 +24,12 @@ export interface ChartData {
   forming: boolean;
   /** One per bar. */
   strip: StripCell[];
+  /** EMA of the closes at each bar, in ticks. */
+  ema: number[];
+  /** VWAP at each of today's bars, in ticks; null on history bars. */
+  vwap: (number | null)[];
+  /** Today's opening range high; null before the first trade. */
+  orh: OpeningRangeHigh | null;
   symbol: string;
   name: string;
   timeframe: Timeframe;
@@ -35,6 +46,7 @@ export interface ChartDataOptions {
   cache?: BarCache;
   /** Ticks per footprint row; the symbol's default if not given. */
   tickMult?: TickMultiplier;
+  emaPeriod?: number;
   /** Show the time left in the current bar. */
   countdown?: boolean;
 }
@@ -43,7 +55,12 @@ export function chartData(
   session: SessionData,
   timeframe: Timeframe,
   revealed: Revealed,
-  { cache = new BarCache(session.tape), tickMult, countdown = false }: ChartDataOptions = {},
+  {
+    cache = new BarCache(session.tape),
+    tickMult,
+    emaPeriod = DEFAULT_EMA_PERIOD,
+    countdown = false,
+  }: ChartDataOptions = {},
 ): ChartData {
   // A negative second means nothing of that day is revealed yet: history only.
   const started = revealed.sec >= 0;
@@ -58,8 +75,20 @@ export function chartData(
   const open =
     forming !== null && !(last?.day === forming.day && last.startSec === forming.startSec);
   if (open) bars.push(forming);
+  const vwap = started ? vwapBySecond(session.tape, revealed.day) : null;
   return {
     bars,
+    ema: ema(
+      bars.map((bar) => bar.close),
+      emaPeriod,
+    ),
+    // At the bar's last second, or now for the forming one.
+    vwap: bars.map((bar) =>
+      vwap && bar.day === revealed.day
+        ? (vwap[Math.min(bar.startSec + timeframe * 60 - 1, revealed.sec)] as number)
+        : null,
+    ),
+    orh: started ? openingRangeHigh(session.tape, revealed.day, revealed.sec) : null,
     forming: open,
     strip: buildStrip(bars),
     symbol: config.symbol,

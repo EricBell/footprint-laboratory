@@ -13,11 +13,13 @@ import {
   drawCandles,
   drawCells,
   drawGrid,
+  drawOverlays,
   drawStrip,
   drawVolumeBars,
   drawWatermark,
   drawZones,
   type Frame,
+  type ShownLines,
 } from './layers';
 import { autoTickMult, cellsReadable, stripHeight } from './layout';
 import { autoFitRange, shiftRange, stretchRange, type PriceRange } from './priceRange';
@@ -76,6 +78,7 @@ export class ChartEngine {
   private data: ChartData | null = null;
   private settings: Readonly<FootprintSettings> = DEFAULT_FOOTPRINT_SETTINGS;
   private showStrip = true;
+  private lines: ShownLines = { ema: true, vwap: true };
   /** Worked out when first drawn, then kept until the data or settings change. */
   private zones: PlacedZone[] | null = null;
   private view: Viewport = initialViewport(0);
@@ -143,8 +146,13 @@ export class ChartEngine {
     this.requestRender();
   }
 
-  /** Changes what is marked and which strip rows are drawn. */
-  setSettings(settings: Readonly<FootprintSettings>, showStrip: boolean): void {
+  /** Changes what is marked, and which strip rows and indicator lines are drawn. */
+  setSettings(
+    settings: Readonly<FootprintSettings>,
+    showStrip: boolean,
+    lines: ShownLines = this.lines,
+  ): void {
+    this.lines = lines;
     this.settings = settings;
     this.zones = null;
     this.showStrip = showStrip;
@@ -360,6 +368,7 @@ export class ChartEngine {
     else drawCandles(frame);
     this.zones ??= placeZones(frame.data, frame.settings);
     drawZones(frame, this.zones);
+    drawOverlays(frame, this.lines);
     ctx.restore();
     drawAxes(frame);
     drawStrip(frame);

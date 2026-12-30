@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import {
   CELL_MODES,
+  DEFAULT_EMA_PERIOD,
   DEFAULT_FOOTPRINT_SETTINGS,
   TICK_MULTIPLIERS,
   type CellMode,
@@ -15,6 +16,25 @@ export const MIN_STACKED_LEVELS = { min: 2, max: 20 } as const;
 
 export const MARKER_LAYOUTS = ['atPrice', 'stacked', 'onePerBar'] as const;
 export type MarkerLayout = (typeof MARKER_LAYOUTS)[number];
+
+export const EMA_PERIOD = { min: 2, max: 200 } as const;
+
+export interface IndicatorState {
+  /** False once removed: no tag and no line. */
+  added: boolean;
+  /** The eye: a hidden indicator keeps its tag. */
+  visible: boolean;
+}
+
+export interface IndicatorSettings {
+  ema: IndicatorState & { period: number };
+  vwap: IndicatorState;
+}
+
+export const DEFAULT_INDICATORS: Readonly<IndicatorSettings> = Object.freeze({
+  ema: Object.freeze({ added: true, visible: true, period: DEFAULT_EMA_PERIOD }),
+  vwap: Object.freeze({ added: true, visible: true }),
+});
 
 export interface LayerSettings {
   /** NL3 Order Flow bubbles (drawn from chunk 18). */
@@ -85,14 +105,32 @@ export function cleanLayers(value: unknown): LayerSettings {
   };
 }
 
+export function cleanIndicators(value: unknown): IndicatorSettings {
+  const v = isObject(value) ? value : {};
+  const e = isObject(v.ema) ? v.ema : {};
+  const w = isObject(v.vwap) ? v.vwap : {};
+  const d = DEFAULT_INDICATORS;
+  return {
+    ema: {
+      added: bool(e.added, d.ema.added),
+      visible: bool(e.visible, d.ema.visible),
+      period: Math.round(number(e.period, d.ema.period, EMA_PERIOD.min, EMA_PERIOD.max)),
+    },
+    vwap: { added: bool(w.added, d.vwap.added), visible: bool(w.visible, d.vwap.visible) },
+  };
+}
+
 export interface SettingsState {
   footprint: FootprintSettings;
   layers: LayerSettings;
+  indicators: IndicatorSettings;
   /** Reads the saved settings. */
   hydrate(): Promise<void>;
   setFootprint(patch: Partial<FootprintSettings>): void;
   setLayers(patch: Partial<LayerSettings>): void;
-  /** Back to the Figure 6 values. Layers are left alone. */
+  setEma(patch: Partial<IndicatorSettings['ema']>): void;
+  setVwap(patch: Partial<IndicatorSettings['vwap']>): void;
+  /** Back to the Figure 6 values. Layers and indicators are left alone. */
   resetFootprint(): void;
 }
 
@@ -103,20 +141,28 @@ export function createSettingsStore(storage: KeyValueStore) {
   const warn = (error: unknown) => console.warn('Settings are not being saved:', error);
 
   return create<SettingsState>()((set, get) => {
-    const change = (patch: Partial<Pick<SettingsState, 'footprint' | 'layers'>>) => {
+    type Saved = Pick<SettingsState, 'footprint' | 'layers' | 'indicators'>;
+    const change = (patch: Partial<Saved>) => {
       changed = true;
       set(patch);
-      const { footprint, layers } = get();
-      storage.set(KEY, { footprint, layers }).catch(warn);
+      const { footprint, layers, indicators } = get();
+      storage.set(KEY, { footprint, layers, indicators }).catch(warn);
     };
+    const setIndicators = (patch: Partial<IndicatorSettings>) =>
+      change({ indicators: cleanIndicators({ ...get().indicators, ...patch }) });
     return {
       footprint: { ...DEFAULT_FOOTPRINT_SETTINGS },
       layers: { ...DEFAULT_LAYERS },
+      indicators: cleanIndicators(DEFAULT_INDICATORS),
       async hydrate() {
         try {
           const saved = await storage.get(KEY);
           if (changed || !isObject(saved)) return;
-          set({ footprint: cleanFootprint(saved.footprint), layers: cleanLayers(saved.layers) });
+          set({
+            footprint: cleanFootprint(saved.footprint),
+            layers: cleanLayers(saved.layers),
+            indicators: cleanIndicators(saved.indicators),
+          });
         } catch (error) {
           warn(error);
         }
@@ -124,6 +170,8 @@ export function createSettingsStore(storage: KeyValueStore) {
       setFootprint: (patch) =>
         change({ footprint: cleanFootprint({ ...get().footprint, ...patch }) }),
       setLayers: (patch) => change({ layers: cleanLayers({ ...get().layers, ...patch }) }),
+      setEma: (patch) => setIndicators({ ema: { ...get().indicators.ema, ...patch } }),
+      setVwap: (patch) => setIndicators({ vwap: { ...get().indicators.vwap, ...patch } }),
       resetFootprint: () => change({ footprint: { ...DEFAULT_FOOTPRINT_SETTINGS } }),
     };
   });

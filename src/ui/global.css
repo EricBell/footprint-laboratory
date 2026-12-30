@@ -214,6 +214,32 @@ main {
   color: #e4e4ea;
 }
 
+.tag.off b,
+.tag.off > span {
+  opacity: 0.45;
+}
+
+button.tag {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tag .period {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.tag .period input {
+  width: 3.5rem;
+  font: inherit;
+  color: inherit;
+  background: #101013;
+  border: 1px solid #2a2a31;
+  border-radius: 5px;
+}
+
 .dot {
   width: 0.6rem;
   height: 0.6rem;

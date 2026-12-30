@@ -23,6 +23,9 @@ export const theme = {
   unfinished: '#f2bd36',
   exhaustion: '#b98af0',
   cvd: '#d9a21f',
+  ema: '#12e612',
+  vwap: '#f472b6',
+  orh: '#4be3f5',
   watermark: 'rgba(255, 255, 255, 0.05)',
   font: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } as const;
