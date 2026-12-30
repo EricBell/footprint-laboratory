@@ -11,8 +11,8 @@ export interface PriceRange {
 
 export const MIN_SPAN_TICKS = 5;
 export const MAX_SPAN_TICKS = 100_000;
-/** Dragging the axis this many pixels changes the span by a factor of e. */
-const STRETCH_PIXELS = 200;
+/** Dragging an axis this many pixels changes its scale by a factor of e. */
+export const STRETCH_PIXELS = 200;
 
 /** Auto-fit: the range of the bars `[from, to)`, or null if there are none. */
 export function fitRange(

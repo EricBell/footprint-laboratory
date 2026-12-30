@@ -12,6 +12,8 @@ import {
   indexToX,
   initialViewport,
   pan,
+  resetBarWidth,
+  stretchTime,
   visibleRange,
   zoomAt,
   type Viewport,
@@ -26,6 +28,13 @@ const BOTTOM_PADDING = 0.2;
 const WHEEL_ZOOM_SPEED = 0.0015;
 const WHEEL_LINE_PX = 16;
 
+type DragTarget = 'plot' | 'priceAxis' | 'timeAxis';
+const HOVER_CURSOR: Record<DragTarget, string> = {
+  plot: '',
+  priceAxis: 'ns-resize',
+  timeAxis: 'ew-resize',
+};
+
 export class ChartEngine {
   private readonly ctx: CanvasRenderingContext2D;
   private data: ChartData | null = null;
@@ -35,7 +44,7 @@ export class ChartEngine {
   private frameRequest = 0;
   /** Null while auto-fit is on. */
   private manualRange: PriceRange | null = null;
-  private drag: { target: 'plot' | 'priceAxis'; x: number; y: number } | null = null;
+  private drag: { target: DragTarget; x: number; y: number } | null = null;
   private readonly observer: ResizeObserver;
   private readonly listeners = new AbortController();
 
@@ -119,8 +128,12 @@ export class ChartEngine {
     return this.canvas.clientHeight - TIME_AXIS_HEIGHT;
   }
 
-  private onPriceAxis(e: MouseEvent): boolean {
-    return e.offsetX >= this.plotWidth && e.offsetY < this.plotCssHeight;
+  /** What is under the pointer. The corner between the axes counts as the plot. */
+  private targetAt(e: MouseEvent): DragTarget {
+    const right = e.offsetX >= this.plotWidth;
+    const below = e.offsetY >= this.plotCssHeight;
+    if (right === below) return 'plot';
+    return right ? 'priceAxis' : 'timeAxis';
   }
 
   /** The price range on screen: the user's, or fitted to the visible bars. */
@@ -132,22 +145,26 @@ export class ChartEngine {
 
   private onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
-    const target = this.onPriceAxis(e) ? 'priceAxis' : 'plot';
+    const target = this.targetAt(e);
     this.drag = { target, x: e.clientX, y: e.clientY };
     this.canvas.setPointerCapture(e.pointerId);
-    this.canvas.style.cursor = target === 'plot' ? 'grabbing' : 'ns-resize';
+    this.canvas.style.cursor = target === 'plot' ? 'grabbing' : HOVER_CURSOR[target];
   }
 
   private onPointerMove(e: PointerEvent): void {
     const { drag } = this;
     if (!drag) {
-      this.canvas.style.cursor = this.onPriceAxis(e) ? 'ns-resize' : '';
+      this.canvas.style.cursor = HOVER_CURSOR[this.targetAt(e)];
       return;
     }
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     drag.x = e.clientX;
     drag.y = e.clientY;
+    if (drag.target === 'timeAxis') {
+      this.update(stretchTime(this.view, dx, this.plotWidth));
+      return;
+    }
     if (drag.target === 'priceAxis') {
       // Stretching switches auto-fit off; a click without movement doesn't.
       const range = this.priceRange();
@@ -165,7 +182,9 @@ export class ChartEngine {
   }
 
   private onDoubleClick(e: MouseEvent): void {
-    if (!this.onPriceAxis(e)) return;
+    const target = this.targetAt(e);
+    if (target === 'timeAxis') this.update(resetBarWidth(this.view, this.plotWidth));
+    if (target !== 'priceAxis') return;
     this.manualRange = null;
     this.requestRender();
   }

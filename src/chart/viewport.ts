@@ -3,6 +3,8 @@
  * bar indexes; bar `i` covers the index range `[i, i + 1)`. Days sit next to
  * each other with no gap.
  */
+import { STRETCH_PIXELS } from './priceRange';
+
 export interface Viewport {
   /** Width of one bar slot. */
   barWidth: number;
@@ -49,6 +51,19 @@ export function zoomAt(v: Viewport, factor: number, x: number, plotWidth: number
   const barWidth = Math.min(MAX_BAR_WIDTH, Math.max(MIN_BAR_WIDTH, v.barWidth * factor));
   const index = xToIndex(v, x, plotWidth);
   return { barWidth, right: index + (plotWidth - x) / barWidth };
+}
+
+/**
+ * Drag on the time axis by `dx` pixels: right widens the bars, left narrows
+ * them. The middle of the plot stays put, like the price axis.
+ */
+export function stretchTime(v: Viewport, dx: number, plotWidth: number): Viewport {
+  return zoomAt(v, Math.exp(dx / STRETCH_PIXELS), plotWidth / 2, plotWidth);
+}
+
+/** Back to the default bar width, keeping the middle of the plot. */
+export function resetBarWidth(v: Viewport, plotWidth: number): Viewport {
+  return zoomAt(v, DEFAULT_BAR_WIDTH / v.barWidth, plotWidth / 2, plotWidth);
 }
 
 /** Bars at least partly on screen, as `[from, to)`. */
