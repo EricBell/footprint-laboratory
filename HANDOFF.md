@@ -6,11 +6,11 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 - **Figures:** the 8 figures are in `docs/reference/`, so the .odt is not needed to check the look. (It was not reachable from the Linux machine used for chunks 05–09.)
 - **Workflow rule:** for every feature or fix, open a GitHub issue first, **wait for the user's approval**, then implement on a branch and commit (`Fixes #N`). Push, open a PR and merge only when the user asks. The issue lists the choices made ("change before approving"). Before pushing, mark the work done here and in the plan's status table, on the same branch.
 
-## Current state (2026-12-29)
+## Current state (2026-12-30)
 
 | Done and merged | Issue |
 |---|---|
-| Chunks 01–12: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36 |
+| Chunks 01–13: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39 |
 | Vertical drag and price-axis stretching | #15 |
 | Drag the time axis to scale it | #19 |
 | Generator: less balanced bid/ask split | #17 |
@@ -18,19 +18,23 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Auto-fit today's bars while they are on screen | #33 |
 
 - **In progress:** nothing.
-- **Next:** chunk 13, display modes, zones and Auto multiplier (14 and 16 are also unblocked).
+- **Next:** chunk 14 (EMA, VWAP, ORH) or 16 (market events).
 - **Open issues outside the plan, not approved:** playback speed (#30), volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
-  - At 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix).
+  - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
   - The info row and tags can cover the highest candles.
-  - Stacked zones, min stacked levels and big cluster vol are saved but not drawn until chunk 13; NL3 and marker layout wait for chunk 18.
+  - NL3 and marker layout are saved but show nothing until chunk 18.
 - **As built (chunks 10–12, where it adds to the sections below):**
   - `playback/`: `SessionClock` and `PlaybackController`; subscribers run in the stages bars → fills → drills → view. `state/playback.ts` owns the controller and resets on a session load.
   - Every session starts at 09:30. Before Start only the history days show. Badge: READY, LIVE, PAUSED, ENDED. No auto-pause when hidden.
   - Sideways drag or scroll stops following the newest bar; the Live button resumes. Auto-fit fits only today's bars while any are on screen (at least 40 ticks).
   - Settings and layers are saved in IndexedDB (`persistence/db.ts`, `state/settings.ts`). Both popups open on the left so the live candle stays visible.
+- **As built (chunk 13):**
+  - Imbalance colors appear in Bid×Ask only; POC, UA, EXH, big cluster (white box) and zones appear in every mode. Zones also show over plain candles.
+  - A mitigated zone stays, ending at the candle that crossed it. A zone from the forming candle is fainter and can disappear.
+  - Profile mode is bid and ask bars around a center line, with no numbers.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 
@@ -283,7 +287,7 @@ All pure functions over `(tape, revealedUpTo, settings)`. Closed bars are cached
 ### 6.1 Bars (R1, R2, R25)
 - The base aggregation is 1 tick per level per second. A bar for timeframe `tf ∈ {1,3,5}` minutes and multiplier `m` groups seconds `[k·60·tf, (k+1)·60·tf)` and rows `floor(price/m)`.
 - Switching timeframe re-groups the same tape. It never touches the market (proposed in section 6).
-- **Auto multiplier:** pick the smallest of {1,2,4,5,10,20} whose row height is at least ~13 px at the current price scale.
+- **Auto multiplier:** pick the smallest of {1,2,4,5,10,20} whose row height is at least ~13 px at the current price scale. To avoid flicker it only changes when rows fall below 12 px or finer rows would reach 15 px (`autoTickMult`).
 
 ### 6.2 Footprint marks (section 2 rules)
 | Mark | Definition used in code |
@@ -346,7 +350,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 - One `<canvas>` for the plot, the price axis and the strip, sized for devicePixelRatio. `ChartEngine` owns the viewport (bar width, right-edge bar index, price range, auto/log/% modes) and draws its layers in order:
   `grid → volumeBars (behind candles) → watermark → candle bodies/wicks → cells → tags(UA/EXH) → zones → overlays (EMA, VWAP, SUP/RES/ORH lines + labels) → bubbles → replay marks → crosshair → price axis (last-price tag + countdown) → strip → time axis`.
 - Redraw on data ticks (1 Hz) and on interaction (pointer, wheel, buttons) through rAF. There is no continuous 60 fps loop. Draw only the visible bars.
-- **Cell display modes:** *Bid×Ask* draws two numbers with shaded bars proportional to row max (as in Figure 7). *Delta* draws one signed number. *Volume* draws a histogram bar plus the total. *Profile* draws bid/ask bars plus a per-bar profile.
+- **Cell display modes:** *Bid×Ask* draws two numbers with shaded bars proportional to row max (as in Figure 7). *Delta* draws one signed number. *Volume* draws a histogram bar plus the total. *Profile* draws bid/ask bars around a center line, without numbers.
 - **Number format:** `336`, `4.5K`, `130.0K`, `1.1M`, `-` for 0, signed in the strip (`+147.4K`).
 - **Built so far:** drag the price axis to stretch prices (auto-fit off, plot then drags vertically; double-click restores). Drag the time axis to scale time around the middle (double-click restores the width). The starting view is about 15 candles (96 px per bar). Plain candles replace cells below 76 px per bar or 9 px per row.
 - **Theme:** colors sampled from Figure 1 and kept in `theme.ts` (background, teal up, red down, gold POC, yellow UA, purple EXH, cyan ORH dashed line, teal SUP dashed line, green EMA, pink VWAP).
