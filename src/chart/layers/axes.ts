@@ -13,6 +13,7 @@ export function drawAxes(f: Frame): void {
   ctx.fillStyle = theme.axisLine;
   ctx.fillRect(f.plotWidth, 0, line, f.plotHeight);
   ctx.fillRect(0, f.plotHeight, f.width, line);
+  if (f.stripHeight > 0) ctx.fillRect(0, f.plotHeight + f.stripHeight, f.width, line);
 
   ctx.font = `${Math.round(12 * dpr)}px ${theme.font}`;
   ctx.textBaseline = 'middle';
@@ -25,7 +26,7 @@ export function drawAxes(f: Frame): void {
   }
 
   ctx.textAlign = 'center';
-  const middle = Math.round((f.plotHeight + f.height) / 2);
+  const middle = Math.round((f.plotHeight + f.stripHeight + f.height) / 2);
   for (const label of f.timeLabels) {
     const x = Math.round(f.x(label.index));
     // Leave out a label the left edge would cut off.

@@ -2,8 +2,19 @@
  * Owns the canvas, the viewport and the render loop (HANDOFF §8). Not React.
  * It draws only when something changed, at most once per animation frame.
  */
+import { DEFAULT_FOOTPRINT_SETTINGS } from '../analytics';
 import type { ChartData } from './data';
-import { drawAxes, drawCandles, drawGrid, drawVolumeBars, type Frame } from './layers';
+import {
+  drawAxes,
+  drawCandles,
+  drawCells,
+  drawGrid,
+  drawStrip,
+  drawVolumeBars,
+  drawWatermark,
+  type Frame,
+} from './layers';
+import { cellsReadable, stripHeight } from './layout';
 import { fitRange, shiftRange, stretchRange, type PriceRange } from './priceRange';
 import { priceLabels, timeLabels, type PriceScale } from './scales';
 import { theme } from './theme';
@@ -24,7 +35,7 @@ const PRICE_AXIS_WIDTH = 68;
 const TIME_AXIS_HEIGHT = 28;
 /** Empty share of the plot above the highest visible price and below the lowest. */
 const TOP_PADDING = 0.06;
-const BOTTOM_PADDING = 0.2;
+const BOTTOM_PADDING = 0.1;
 const WHEEL_ZOOM_SPEED = 0.0015;
 const WHEEL_LINE_PX = 16;
 
@@ -124,14 +135,18 @@ export class ChartEngine {
     this.update(zoomAt(this.view, factor, x, this.plotWidth));
   }
 
+  /** Height of the price plot, above the strip and the time axis. */
   private get plotCssHeight(): number {
-    return this.canvas.clientHeight - TIME_AXIS_HEIGHT;
+    const strip = stripHeight(this.view.barWidth, DEFAULT_FOOTPRINT_SETTINGS);
+    return this.canvas.clientHeight - TIME_AXIS_HEIGHT - strip;
   }
 
   /** What is under the pointer. The corner between the axes counts as the plot. */
   private targetAt(e: MouseEvent): DragTarget {
+    // Beside the strip there is no price axis to drag.
+    if (e.offsetX >= this.plotWidth && e.offsetY >= this.plotCssHeight) return 'plot';
     const right = e.offsetX >= this.plotWidth;
-    const below = e.offsetY >= this.plotCssHeight;
+    const below = e.offsetY >= this.canvas.clientHeight - TIME_AXIS_HEIGHT;
     if (right === below) return 'plot';
     return right ? 'priceAxis' : 'timeAxis';
   }
@@ -213,9 +228,12 @@ export class ChartEngine {
     ctx.clip();
     drawGrid(frame);
     drawVolumeBars(frame);
-    drawCandles(frame);
+    drawWatermark(frame);
+    if (frame.cells) drawCells(frame);
+    else drawCandles(frame);
     ctx.restore();
     drawAxes(frame);
+    drawStrip(frame);
   }
 
   private frame(): Frame | null {
@@ -223,7 +241,8 @@ export class ChartEngine {
     const plotCssWidth = this.plotWidth;
     if (!data || data.bars.length === 0 || plotCssWidth <= 0) return null;
     const plotWidth = Math.round(plotCssWidth * dpr);
-    const plotHeight = this.canvas.height - Math.round(TIME_AXIS_HEIGHT * dpr);
+    const strip = Math.round(stripHeight(view.barWidth, DEFAULT_FOOTPRINT_SETTINGS) * dpr);
+    const plotHeight = this.canvas.height - Math.round(TIME_AXIS_HEIGHT * dpr) - strip;
     if (plotHeight <= 0) return null;
 
     const [from, to] = visibleRange(view, data.bars.length, plotCssWidth);
@@ -235,9 +254,15 @@ export class ChartEngine {
       bottom: plotHeight * (1 - BOTTOM_PADDING),
     };
 
+    const rowHeight =
+      ((scale.bottom - scale.top) / (scale.high - scale.low)) * (data.tickMult / dpr);
+
     return {
       ctx: this.ctx,
       data,
+      settings: DEFAULT_FOOTPRINT_SETTINGS,
+      cells: cellsReadable(view.barWidth, rowHeight),
+      stripHeight: strip,
       width: this.canvas.width,
       height: this.canvas.height,
       plotWidth,

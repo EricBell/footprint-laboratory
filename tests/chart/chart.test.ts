@@ -44,7 +44,7 @@ describe('viewport', () => {
 
   it('restores the default bar width, keeping the middle', () => {
     const reset = resetBarWidth({ barWidth: 40, right: 100 }, 800);
-    expect(reset.barWidth).toBe(12);
+    expect(reset.barWidth).toBe(96);
     expect(xToIndex(reset, 400, 800)).toBeCloseTo(90);
   });
 
@@ -54,7 +54,7 @@ describe('viewport', () => {
   });
 
   it('starts at the newest bars', () => {
-    expect(visibleRange(initialViewport(1000), 1000, 800)).toEqual([936, 1000]);
+    expect(visibleRange(initialViewport(1000), 1000, 800)).toEqual([992, 1000]);
   });
 });
 

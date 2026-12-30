@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatVolume } from '../../src/chart/format';
+import { formatDelta, formatVolume } from '../../src/chart/format';
 
 describe('formatVolume', () => {
   it.each([
@@ -17,5 +17,16 @@ describe('formatVolume', () => {
     [-636, '-636'],
   ])('formats %i as %s', (shares, text) => {
     expect(formatVolume(shares)).toBe(text);
+  });
+});
+
+describe('formatDelta', () => {
+  it.each([
+    [0, '0'],
+    [636, '+636'],
+    [147_400, '+147.4K'],
+    [-12_300, '-12.3K'],
+  ])('formats %i as %s', (shares, text) => {
+    expect(formatDelta(shares)).toBe(text);
   });
 });

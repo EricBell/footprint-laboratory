@@ -62,9 +62,7 @@ export function timeLabels(
   dates: ReadonlyMap<number, string>,
   minGap: number,
 ): TimeLabel[] {
-  const minutes = MINUTE_STEPS.find(
-    (m, i) => i > 0 && (m / (MINUTE_STEPS[0] as number)) * barWidth >= minGap,
-  );
+  const minutes = MINUTE_STEPS.find((m) => (m / (MINUTE_STEPS[0] as number)) * barWidth >= minGap);
   const days: TimeLabel[] = [];
   const times: TimeLabel[] = [];
   for (let index = from; index < to; index++) {

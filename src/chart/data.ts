@@ -1,10 +1,25 @@
 /** What the chart draws: the bars revealed so far and how to label them. */
-import { BarSeries, TICK_MULTIPLIERS, type Bar, type Revealed, type Timeframe } from '../analytics';
+import {
+  BarSeries,
+  TICK_MULTIPLIERS,
+  buildStrip,
+  type Bar,
+  type Revealed,
+  type StripCell,
+  type TickMultiplier,
+  type Timeframe,
+} from '../analytics';
 import { getSymbolConfig, type SessionData } from '../engine';
 
 export interface ChartData {
   /** Oldest first; the forming bar, if any, is last. */
   bars: Bar[];
+  /** One per bar. */
+  strip: StripCell[];
+  symbol: string;
+  name: string;
+  timeframe: Timeframe;
+  tickMult: TickMultiplier;
   tickSize: number;
   /** Day index → date. */
   dates: Map<number, string>;
@@ -16,7 +31,6 @@ export function chartData(
   revealed: Revealed,
 ): ChartData {
   const config = getSymbolConfig(session.symbol);
-  // Candles look the same at any multiplier; it matters once cells are drawn.
   const mult = TICK_MULTIPLIERS.find((m) => m === config.defaultTickMultiplier) ?? 1;
   const series = new BarSeries(session.tape, timeframe, mult);
   const bars = series.buildClosed(revealed);
@@ -28,6 +42,11 @@ export function chartData(
   }
   return {
     bars,
+    strip: buildStrip(bars),
+    symbol: config.symbol,
+    name: config.name,
+    timeframe,
+    tickMult: mult,
     tickSize: config.tickSize,
     dates: new Map(session.days.map((d) => [d.dayIndex, d.date])),
   };
