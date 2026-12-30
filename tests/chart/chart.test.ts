@@ -6,6 +6,8 @@ import {
   indexToX,
   initialViewport,
   pan,
+  resetBarWidth,
+  stretchTime,
   visibleRange,
   xToIndex,
   zoomAt,
@@ -29,6 +31,21 @@ describe('viewport', () => {
     const zoomed = zoomAt(view, 2, 300, 800);
     expect(zoomed.barWidth).toBe(20);
     expect(xToIndex(zoomed, 300, 800)).toBeCloseTo(xToIndex(view, 300, 800));
+  });
+
+  it('stretches time around the middle of the plot', () => {
+    const wider = stretchTime(view, 100, 800);
+    expect(wider.barWidth).toBeGreaterThan(10);
+    expect(xToIndex(wider, 400, 800)).toBeCloseTo(xToIndex(view, 400, 800));
+    expect(stretchTime(view, -100, 800).barWidth).toBeLessThan(10);
+    expect(stretchTime(wider, -100, 800).barWidth).toBeCloseTo(10);
+    expect(stretchTime(view, 10_000, 800).barWidth).toBe(200);
+  });
+
+  it('restores the default bar width, keeping the middle', () => {
+    const reset = resetBarWidth({ barWidth: 40, right: 100 }, 800);
+    expect(reset.barWidth).toBe(12);
+    expect(xToIndex(reset, 400, 800)).toBeCloseTo(90);
   });
 
   it('keeps a few bars on screen', () => {
