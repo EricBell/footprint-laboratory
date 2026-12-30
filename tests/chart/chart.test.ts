@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { chartData } from '../../src/chart/data';
 import { priceLabels, priceToY, timeLabels, yToPrice } from '../../src/chart/scales';
 import {
+  barAt,
   clampViewport,
+  toNewest,
   indexToX,
   initialViewport,
   pan,
@@ -48,6 +50,16 @@ describe('viewport', () => {
     expect(xToIndex(reset, 400, 800)).toBeCloseTo(90);
   });
 
+  it('finds the bar under the pointer', () => {
+    expect(barAt(view, 705, 100, 800)).toBe(90);
+    expect(barAt(view, 800, 100, 800)).toBeNull();
+    expect(barAt({ barWidth: 10, right: 120 }, 700, 100, 800)).toBeNull();
+  });
+
+  it('returns to the newest bars without changing the width', () => {
+    expect(toNewest({ barWidth: 40, right: 10 }, 100)).toEqual({ barWidth: 40, right: 100.5 });
+  });
+
   it('keeps a few bars on screen', () => {
     expect(clampViewport({ barWidth: 10, right: -500 }, 100, 800).right).toBe(5);
     expect(clampViewport({ barWidth: 10, right: 5000 }, 100, 800).right).toBe(175);
@@ -89,9 +101,18 @@ describe('chart data and time labels', () => {
     expect(at('14:29:59').bars).toHaveLength(history + 100);
   });
 
+  it('labels every bar time when there is room, at any timeframe', () => {
+    for (const tf of [1, 3, 5] as const) {
+      const data = chartData(session, tf, { day: 0, sec: clockToSec('11:00') });
+      const n = data.bars.length;
+      const labels = timeLabels(data.bars, n - 4, n, 100, data.dates, 64, tf);
+      expect(labels).toHaveLength(4);
+    }
+  });
+
   it('labels each day with its date, and times between', () => {
     const { bars, dates } = at('14:29:13');
-    const labels = timeLabels(bars, history - 40, history + 40, 12, dates, 64);
+    const labels = timeLabels(bars, history - 40, history + 40, 12, dates, 64, 3);
     expect(labels.find((l) => l.day)).toEqual({ index: history, text: 'Tue 29', day: true });
     expect(labels.filter((l) => !l.day).map((l) => l.text)).toContain('10:00');
     labels.slice(1).forEach((l, i) => {

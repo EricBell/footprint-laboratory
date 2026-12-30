@@ -3,8 +3,24 @@
 This is the build plan for the Footprint Lab. It turns the requirements into an architecture that someone (a person or a Claude session) can start building from.
 
 - **Source requirements:** `C:\Users\Eric\Documents\Footprint_Lab_Requirements_v4.odt` (in WSL: `/mnt/c/Users/Eric/Documents/Footprint_Lab_Requirements_v4.odt`). It has 8 figures. Figure 1 (the SPY 3min chart), Figure 6 (Footprint Settings) and Figure 7 (a candle as it develops) are the main visual references.
-- **Repo state:** only the initial commit (README, LICENSE, .gitignore).
-- **Workflow rule:** before building each feature, open a GitHub issue (`gh issue create`), then put `Fixes #N` in the commit.
+- **Figures:** the 8 figures are in `docs/reference/`, so the .odt is not needed to check the look. (It was not reachable from the Linux machine used for chunks 05–09.)
+- **Workflow rule:** for every feature or fix, open a GitHub issue first, **wait for the user's approval**, then implement on a branch. Commit (`Fixes #N`), push, open a PR and merge only when the user asks.
+
+## Current state (2026-12-29)
+
+| Done and merged | Issue |
+|---|---|
+| Chunks 01–09: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome | #2, #4, #6, #8, #10, #12, #14, #22, #26 |
+| Vertical drag and price-axis stretching | #15 |
+| Drag the time axis to scale it | #19 |
+| Generator: less balanced bid/ask split | #17 |
+| Generator: realistic volume at candle extremes | #23 |
+
+- **In progress:** nothing.
+- **Next:** chunk 10, session clock and playback controller.
+- **Generator version:** 0.3.0.
+- **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
+- **Known gaps:** at 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix). The info row and tags can cover the highest candles. The temporary debug panel stays until chunk 11.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 
@@ -225,7 +241,7 @@ Size estimate: about 3 levels per second × 23,400 s × 6 days ≈ 420K rows × 
    - **Breakout:** a range, then a fast move out of it.
    
    Each second also records the range of levels it traded through (the path between consecutive prices).
-3. **OrderFlow.** For each second: total volume = daily volume × intraday curve × noise (some seconds are much busier, as the doc notes). That volume is spread over the levels traded that second and split into bid/ask by aggressor bias. The bias follows the direction of the price move plus noise, and events override it: absorption gives heavy aggression with no progress, breakout gives strong delta in the breakout direction, and exhaustion makes volume taper sharply at the extreme so EXH tags appear naturally.
+3. **OrderFlow.** For each second: total volume = daily volume × intraday curve × noise (some seconds are much busier, as the doc notes). That volume is spread over the levels traded that second and split into bid/ask by aggressor bias. The bias follows the second's move, the recent trend and a slowly changing buying or selling pressure (#17). Volume is weighted by `1 / visits` to a price within ±20 s and raised at local highs and lows, wicks stay inside that range, and some turns trade on one side only (#23). Events (chunk 16) override it: absorption gives heavy aggression with no progress, breakout gives strong delta in the breakout direction, and exhaustion makes volume taper sharply at the extreme so EXH tags appear naturally.
 4. **L3.** Large orders are carved out of the flow already generated, so their shares are already counted:
    - **Institutional:** clusters of 500/600-share orders at one price within seconds (Figure 3), more of them during events.
    - **Iceberg:** created by `iceberg_defense` events. 2,000-share clips refill at one price within seconds, and a group can mix sides (Figure 4).
@@ -240,7 +256,9 @@ Size estimate: about 3 levels per second × 23,400 s × 6 days ≈ 420K rows × 
 
 ### 5.2 Calibration targets (from Figure 1, SPY 3min)
 
-These become automated tests on generated data (tolerant ranges over many seeds):
+These become automated tests on generated data (tolerant ranges over many seeds). Already tested for 3min ×2 (`tests/engine/flow.test.ts`): median |Δ%| 8–20%, Δ agrees with the candle direction 60–85% of the time, 3× imbalance on 5–20% of rows, EXH on 8–20% and UA on 70–95% of highs and lows.
+
+Only `+ - * /` and `Math.sqrt` may be used on numbers that reach the tape, so every browser builds the same market.
 - 3min volume mostly 85K–400K. 3min range mostly $0.10–$0.45. At tick multiplier 2, about 8–25 rows per candle.
 - |Δ%| mostly under 50%, sometimes ±10–50%. POC volume about 10–25% of candle volume.
 - UA on many candle extremes, EXH occasionally (the "a few more than TTG.AI" rule).
@@ -273,6 +291,8 @@ All pure functions over `(tape, revealedUpTo, settings)`. Closed bars are cached
 | EXH | At the high row: rowVol(high) < 25% × rowVol(high−1). Same at the low |
 
 Check against Figure 1: the 14:15 high has 336 + 939 = 1,275, which is about 6% of 4.5K + 16.5K. So it is EXH ✔.
+
+Decided in chunk 06: the top and bottom rows are compared only where a diagonal neighbour exists, and stacked zones stay open across days until traded through.
 
 On a forming bar these marks are recomputed every second, so the gold box moves and imbalances and tags appear and disappear as the candle builds (R11, Figure 7).
 
@@ -318,6 +338,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 - Redraw on data ticks (1 Hz) and on interaction (pointer, wheel, buttons) through rAF. There is no continuous 60 fps loop. Draw only the visible bars.
 - **Cell display modes:** *Bid×Ask* draws two numbers with shaded bars proportional to row max (as in Figure 7). *Delta* draws one signed number. *Volume* draws a histogram bar plus the total. *Profile* draws bid/ask bars plus a per-bar profile.
 - **Number format:** `336`, `4.5K`, `130.0K`, `1.1M`, `-` for 0, signed in the strip (`+147.4K`).
+- **Built so far:** drag the price axis to stretch prices (auto-fit off, plot then drags vertically; double-click restores). Drag the time axis to scale time around the middle (double-click restores the width). The starting view is about 15 candles (96 px per bar). Plain candles replace cells below 76 px per bar or 9 px per row.
 - **Theme:** colors sampled from Figure 1 and kept in `theme.ts` (background, teal up, red down, gold POC, yellow UA, purple EXH, cyan ORH dashed line, teal SUP dashed line, green EMA, pink VWAP).
 - **Interaction:** wheel zoom, drag pan, the zoom/scroll/reset buttons, and the **Live** button, which snaps back to the right edge and turns on auto-follow. Hovering a candle updates the info row (OHLC/Vol). Clicking a bubble does a hit test and opens its dialog.
 
