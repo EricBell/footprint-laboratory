@@ -1,15 +1,15 @@
 /** Footprint Settings, Figure 6. */
-import { TICK_MULTIPLIERS } from '../../analytics';
+import { TICK_MULTIPLIERS, type CellMode } from '../../analytics';
 import { IMBALANCE_RATIO, MIN_STACKED_LEVELS, useSettingsStore } from '../../state';
-import { Icon, NOT_IN_VERSION } from './Controls';
+import { Icon } from './Controls';
 import { NumberField } from './NumberField';
 import { Switch } from './Switch';
 
-const MODES = [
-  { name: 'Bid x Ask', note: 'Split bid and ask volume' },
-  { name: 'Delta', note: 'Net buy minus sell per level' },
-  { name: 'Volume', note: 'Total volume histogram per level' },
-  { name: 'Profile', note: 'Bid/ask bars with volume profile' },
+const MODES: { mode: CellMode; name: string; note: string }[] = [
+  { mode: 'bidAsk', name: 'Bid x Ask', note: 'Split bid and ask volume' },
+  { mode: 'delta', name: 'Delta', note: 'Net buy minus sell per level' },
+  { mode: 'volume', name: 'Volume', note: 'Total volume histogram per level' },
+  { mode: 'profile', name: 'Profile', note: 'Bid/ask bars with volume profile' },
 ];
 
 export function FootprintSettingsDialog({ onClose }: { onClose: () => void }) {
@@ -26,13 +26,13 @@ export function FootprintSettingsDialog({ onClose }: { onClose: () => void }) {
 
       <h3>Cell display mode</h3>
       <div className="modes">
-        {MODES.map(({ name, note }, i) => (
+        {MODES.map(({ mode, name, note }) => (
           <button
-            key={name}
+            key={mode}
             type="button"
             className="option"
-            aria-pressed={i === 0}
-            title={i === 0 ? undefined : NOT_IN_VERSION}
+            aria-pressed={footprint.cellMode === mode}
+            onClick={() => setFootprint({ cellMode: mode })}
           >
             <b>{name}</b>
             <small>{note}</small>
@@ -42,10 +42,7 @@ export function FootprintSettingsDialog({ onClose }: { onClose: () => void }) {
 
       <h3>Tick multiplier</h3>
       <div className="options">
-        <button type="button" className="option" title={NOT_IN_VERSION}>
-          Auto
-        </button>
-        {TICK_MULTIPLIERS.map((m) => (
+        {(['auto', ...TICK_MULTIPLIERS] as const).map((m) => (
           <button
             key={m}
             type="button"
@@ -53,7 +50,7 @@ export function FootprintSettingsDialog({ onClose }: { onClose: () => void }) {
             aria-pressed={footprint.tickMultiplier === m}
             onClick={() => setFootprint({ tickMultiplier: m })}
           >
-            {m}
+            {m === 'auto' ? 'Auto' : m}
           </button>
         ))}
       </div>

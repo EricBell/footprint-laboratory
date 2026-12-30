@@ -2,7 +2,11 @@
  * Owns the canvas, the viewport and the render loop (HANDOFF §8). Not React.
  * It draws only when something changed, at most once per animation frame.
  */
-import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../analytics';
+import {
+  DEFAULT_FOOTPRINT_SETTINGS,
+  type FootprintSettings,
+  type TickMultiplier,
+} from '../analytics';
 import type { ChartData } from './data';
 import {
   drawAxes,
@@ -12,9 +16,10 @@ import {
   drawStrip,
   drawVolumeBars,
   drawWatermark,
+  drawZones,
   type Frame,
 } from './layers';
-import { cellsReadable, stripHeight } from './layout';
+import { autoTickMult, cellsReadable, stripHeight } from './layout';
 import { autoFitRange, shiftRange, stretchRange, type PriceRange } from './priceRange';
 import { priceLabels, timeLabels, type PriceScale } from './scales';
 import { theme } from './theme';
@@ -33,6 +38,7 @@ import {
   zoomAt,
   type Viewport,
 } from './viewport';
+import { placeZones, type PlacedZone } from './zones';
 
 /** CSS pixels. */
 const PRICE_AXIS_WIDTH = 68;
@@ -54,6 +60,8 @@ export interface ChartEvents {
   /** The bar under the pointer, or null. */
   onHover?: (index: number | null) => void;
   onAutoFit?: (on: boolean) => void;
+  /** With the Auto multiplier: the rows that now fit. The data should follow. */
+  onTickMult?: (mult: TickMultiplier) => void;
 }
 
 type DragTarget = 'plot' | 'priceAxis' | 'timeAxis';
@@ -68,6 +76,8 @@ export class ChartEngine {
   private data: ChartData | null = null;
   private settings: Readonly<FootprintSettings> = DEFAULT_FOOTPRINT_SETTINGS;
   private showStrip = true;
+  /** Worked out when first drawn, then kept until the data or settings change. */
+  private zones: PlacedZone[] | null = null;
   private view: Viewport = initialViewport(0);
   private cssWidth = 0;
   private dpr = 1;
@@ -119,6 +129,7 @@ export class ChartEngine {
   setData(data: ChartData, reset = true): void {
     const oldCount = this.data?.bars.length ?? 0;
     this.data = data;
+    this.zones = null;
     if (reset) {
       this.follow = true;
       this.view = initialViewport(data.bars.length);
@@ -135,6 +146,7 @@ export class ChartEngine {
   /** Changes what is marked and which strip rows are drawn. */
   setSettings(settings: Readonly<FootprintSettings>, showStrip: boolean): void {
     this.settings = settings;
+    this.zones = null;
     this.showStrip = showStrip;
     this.requestRender();
   }
@@ -346,6 +358,8 @@ export class ChartEngine {
     drawWatermark(frame);
     if (frame.cells) drawCells(frame);
     else drawCandles(frame);
+    this.zones ??= placeZones(frame.data, frame.settings);
+    drawZones(frame, this.zones);
     ctx.restore();
     drawAxes(frame);
     drawStrip(frame);
@@ -371,6 +385,11 @@ export class ChartEngine {
 
     const rowHeight =
       ((scale.bottom - scale.top) / (scale.high - scale.low)) * (data.tickMult / dpr);
+
+    if (this.settings.tickMultiplier === 'auto') {
+      const mult = autoTickMult(rowHeight / data.tickMult, data.tickMult);
+      if (mult !== data.tickMult) this.events.onTickMult?.(mult);
+    }
 
     return {
       ctx: this.ctx,

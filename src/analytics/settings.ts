@@ -4,7 +4,8 @@
  */
 import type { TickMultiplier } from './bars';
 
-export type CellMode = 'bidAsk' | 'delta' | 'volume' | 'profile';
+export const CELL_MODES = ['bidAsk', 'delta', 'volume', 'profile'] as const;
+export type CellMode = (typeof CELL_MODES)[number];
 
 export interface FootprintSettings {
   cellMode: CellMode;

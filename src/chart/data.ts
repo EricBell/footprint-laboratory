@@ -15,6 +15,8 @@ import { formatCountdown } from './format';
 export interface ChartData {
   /** Oldest first; the forming bar, if any, is last. */
   bars: Bar[];
+  /** True while the last bar is still being built. */
+  forming: boolean;
   /** One per bar. */
   strip: StripCell[];
   symbol: string;
@@ -53,11 +55,12 @@ export function chartData(
   const forming = started ? series.updateForming(revealed.sec, revealed.day) : null;
   const last = bars.at(-1);
   // At a bar's last second it is already among the closed ones.
-  if (forming && !(last?.day === forming.day && last.startSec === forming.startSec)) {
-    bars.push(forming);
-  }
+  const open =
+    forming !== null && !(last?.day === forming.day && last.startSec === forming.startSec);
+  if (open) bars.push(forming);
   return {
     bars,
+    forming: open,
     strip: buildStrip(bars),
     symbol: config.symbol,
     name: config.name,

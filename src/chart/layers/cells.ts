@@ -1,6 +1,16 @@
-/** Bid×Ask footprint cells, POC box, imbalance colors and UA / EXH tags. */
-import { footprintMarks, type Bar, type FootprintMarks } from '../../analytics';
-import { formatVolume } from '../format';
+/**
+ * Footprint cells in the four display modes, with the POC and big-cluster boxes
+ * and the UA / EXH marks. Imbalance colors appear in Bid×Ask only.
+ */
+import {
+  footprintMarks,
+  type Bar,
+  type BarRow,
+  type CellMode,
+  type FootprintMarks,
+  type RowMarks,
+} from '../../analytics';
+import { formatDelta, formatVolume } from '../format';
 import { priceToY } from '../scales';
 import { theme } from '../theme';
 import type { Frame } from './frame';
@@ -20,6 +30,85 @@ export function drawCells(f: Frame): void {
     drawTags(f, bar, marks, (grid.left + grid.right) / 2);
   }
 }
+
+interface CellContext {
+  f: Frame;
+  left: number;
+  right: number;
+  middle: number;
+  gap: number;
+  /** Font size. */
+  size: number;
+  maxSide: number;
+  maxTotal: number;
+  maxDelta: number;
+}
+
+type DrawCell = (c: CellContext, row: BarRow, marks: RowMarks, top: number, height: number) => void;
+
+function cellText(
+  c: CellContext,
+  text: string,
+  x: number,
+  y: number,
+  align: CanvasTextAlign,
+  color: string | null = null,
+): void {
+  const { ctx } = c.f;
+  ctx.font = `${color ? 'bold ' : ''}${c.size}px ${theme.font}`;
+  ctx.fillStyle = color ?? theme.cellText;
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+}
+
+/** Bid bar leftwards and ask bar rightwards from the middle. */
+const sideBars: DrawCell = (c, row, _marks, top, height) => {
+  const { ctx } = c.f;
+  const { left, right, middle, gap } = c;
+  const bidWidth = Math.round((row.bidVol / c.maxSide) * (middle - gap - left));
+  const askWidth = Math.round((row.askVol / c.maxSide) * (right - middle - gap));
+  ctx.fillStyle = theme.cellBid;
+  ctx.fillRect(middle - gap - bidWidth, top, bidWidth, height);
+  ctx.fillStyle = theme.cellAsk;
+  ctx.fillRect(middle + gap, top, askWidth, height);
+};
+
+const CELLS: Record<CellMode, DrawCell> = {
+  bidAsk(c, row, marks, top, height) {
+    sideBars(c, row, marks, top, height);
+    const pad = Math.round(3 * c.f.dpr);
+    const y = top + height / 2;
+    const sell = marks.sellImbalance ? theme.sellText : null;
+    const buy = marks.buyImbalance ? theme.buyText : null;
+    cellText(c, formatVolume(row.bidVol), c.middle - pad, y, 'right', sell);
+    cellText(c, formatVolume(row.askVol), c.middle + pad, y, 'left', buy);
+  },
+  delta(c, row, _marks, top, height) {
+    const { ctx } = c.f;
+    const delta = row.askVol - row.bidVol;
+    if (delta !== 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.25 + 0.75 * (Math.abs(delta) / c.maxDelta);
+      ctx.fillStyle = delta > 0 ? theme.cellAsk : theme.cellBid;
+      ctx.fillRect(c.left, top, c.right - c.left, height);
+      ctx.restore();
+    }
+    const traded = row.bidVol + row.askVol > 0;
+    cellText(c, traded ? formatDelta(delta) : '-', c.middle, top + height / 2, 'center');
+  },
+  volume(c, row, _marks, top, height) {
+    const { ctx } = c.f;
+    const total = row.bidVol + row.askVol;
+    ctx.fillStyle = theme.cellVolume;
+    ctx.fillRect(c.left, top, Math.round((total / c.maxTotal) * (c.right - c.left)), height);
+    cellText(c, formatVolume(total), c.middle, top + height / 2, 'center');
+  },
+  profile(c, row, marks, top, height) {
+    sideBars(c, row, marks, top, height);
+    c.f.ctx.fillStyle = theme.axisLine;
+    c.f.ctx.fillRect(c.middle, top, Math.max(1, Math.floor(c.f.dpr)), height);
+  },
+};
 
 /** Pixel rows of one cell: centered on the prices it holds. */
 function rowEdges(f: Frame, price: number): [number, number] {
@@ -43,13 +132,22 @@ function drawPriceBar(f: Frame, bar: Bar, left: number): void {
 
 function drawGrid(f: Frame, bar: Bar, marks: FootprintMarks, left: number, right: number): void {
   const { ctx, dpr } = f;
-  const middle = Math.round((left + right) / 2);
   const gap = Math.max(1, Math.floor(dpr));
-  // Shading is proportional to the bar's largest side.
-  const max = Math.max(...bar.rows.map((r) => Math.max(r.bidVol, r.askVol)));
   const rowHeight = Math.abs(rowEdges(f, 0)[1] - rowEdges(f, 0)[0]);
   const size = Math.min(11 * dpr, rowHeight - gap);
-  const pad = Math.round(3 * dpr);
+  // Shading and bar lengths are proportional to the bar's largest row.
+  const largest = (of: (row: BarRow) => number) => Math.max(1, ...bar.rows.map(of));
+  const cell: CellContext = {
+    f,
+    left,
+    right,
+    middle: Math.round((left + right) / 2),
+    gap,
+    size,
+    maxSide: largest((r) => Math.max(r.bidVol, r.askVol)),
+    maxTotal: largest((r) => r.bidVol + r.askVol),
+    maxDelta: largest((r) => Math.abs(r.askVol - r.bidVol)),
+  };
 
   ctx.textBaseline = 'middle';
   bar.rows.forEach((row, r) => {
@@ -57,32 +155,27 @@ function drawGrid(f: Frame, bar: Bar, marks: FootprintMarks, left: number, right
     const height = Math.max(1, bottom - top - gap);
     ctx.fillStyle = theme.cell;
     ctx.fillRect(left, top, right - left, height);
-    const bidWidth = Math.round((row.bidVol / max) * (middle - gap - left));
-    const askWidth = Math.round((row.askVol / max) * (right - middle - gap));
-    ctx.fillStyle = theme.cellBid;
-    ctx.fillRect(middle - gap - bidWidth, top, bidWidth, height);
-    ctx.fillStyle = theme.cellAsk;
-    ctx.fillRect(middle + gap, top, askWidth, height);
-
-    const rowMarks = marks.rows[r];
-    const y = top + height / 2;
-    const text = (shares: number, x: number, align: CanvasTextAlign, color: string | null) => {
-      ctx.font = `${color ? 'bold ' : ''}${size}px ${theme.font}`;
-      ctx.fillStyle = color ?? theme.cellText;
-      ctx.textAlign = align;
-      ctx.fillText(formatVolume(shares), x, y);
-    };
-    text(row.bidVol, middle - pad, 'right', rowMarks?.sellImbalance ? theme.sellText : null);
-    text(row.askVol, middle + pad, 'left', rowMarks?.buyImbalance ? theme.buyText : null);
+    const rowMarks = marks.rows[r] as RowMarks;
+    CELLS[f.settings.cellMode](cell, row, rowMarks, top, height);
   });
 
-  const poc = bar.rows[marks.poc];
-  if (poc) {
-    const [top, bottom] = rowEdges(f, poc.price);
-    ctx.strokeStyle = theme.poc;
+  const box = (price: number, color: string, inset: number) => {
+    const [top, bottom] = rowEdges(f, price);
+    ctx.strokeStyle = color;
     ctx.lineWidth = Math.max(1, Math.round(1.5 * dpr));
-    ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - gap - 1);
-  }
+    ctx.strokeRect(
+      left + 0.5 + inset,
+      top + 0.5 + inset,
+      right - left - 1 - 2 * inset,
+      bottom - top - gap - 1 - 2 * inset,
+    );
+  };
+  bar.rows.forEach((row, r) => {
+    if (marks.rows[r]?.bigCluster) box(row.price, theme.bigCluster, 0);
+  });
+  const poc = bar.rows[marks.poc];
+  // Inside the white box when the row has both.
+  if (poc) box(poc.price, theme.poc, marks.rows[marks.poc]?.bigCluster ? Math.round(2 * dpr) : 0);
 
   // A dot beside the exhausted row.
   const dot = (price: number) => {

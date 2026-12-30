@@ -20,8 +20,9 @@ export function ChartView() {
   const sec = usePlaybackStore((s) => s.sec);
   const footprint = useSettingsStore((s) => s.footprint);
   const layers = useSettingsStore((s) => s.layers);
-  // 'auto' arrives in chunk 13; until then the settings only hold numbers.
-  const tickMult = footprint.tickMultiplier as TickMultiplier;
+  // What Auto last picked; the chart reports it as the price scale changes.
+  const [autoMult, setAutoMult] = useState<TickMultiplier>(2);
+  const tickMult = footprint.tickMultiplier === 'auto' ? autoMult : footprint.tickMultiplier;
   const [popup, setPopup] = useState<'layers' | 'settings' | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ChartEngine | null>(null);
@@ -44,6 +45,7 @@ export function ChartView() {
     const chart = new ChartEngine(canvas.current as HTMLCanvasElement, {
       onHover: setHovered,
       onAutoFit: setAutoFit,
+      onTickMult: setAutoMult,
     });
     engine.current = chart;
     return () => {
