@@ -49,7 +49,7 @@ describe('determinism', () => {
 
   // If this fails, saved sessions would replay differently: bump GENERATOR_VERSION.
   it('matches the pinned tape hash', () => {
-    expect(tapeHash(session.tape)).toBe('e1da93f6');
+    expect(tapeHash(session.tape)).toBe('504c55b5');
   });
 });
 
