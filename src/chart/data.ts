@@ -31,6 +31,8 @@ export interface ChartData {
 export interface ChartDataOptions {
   /** Keeps closed bars between calls; pass the same one for the same session. */
   cache?: BarCache;
+  /** Ticks per footprint row; the symbol's default if not given. */
+  tickMult?: TickMultiplier;
   /** Show the time left in the current bar. */
   countdown?: boolean;
 }
@@ -39,13 +41,13 @@ export function chartData(
   session: SessionData,
   timeframe: Timeframe,
   revealed: Revealed,
-  { cache = new BarCache(session.tape), countdown = false }: ChartDataOptions = {},
+  { cache = new BarCache(session.tape), tickMult, countdown = false }: ChartDataOptions = {},
 ): ChartData {
   // A negative second means nothing of that day is revealed yet: history only.
   const started = revealed.sec >= 0;
   const upTo = started ? revealed : { day: revealed.day - 1, sec: RTH_LAST_SEC };
   const config = getSymbolConfig(session.symbol);
-  const mult = TICK_MULTIPLIERS.find((m) => m === config.defaultTickMultiplier) ?? 1;
+  const mult = tickMult ?? TICK_MULTIPLIERS.find((m) => m === config.defaultTickMultiplier) ?? 1;
   const series = cache.get(timeframe, mult);
   const bars = series.buildClosed(upTo);
   const forming = started ? series.updateForming(revealed.sec, revealed.day) : null;

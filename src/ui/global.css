@@ -366,3 +366,194 @@ main {
     transform: rotate(360deg);
   }
 }
+
+.count {
+  min-width: 1.1rem;
+  padding: 0 0.3rem;
+  font-size: 0.7rem;
+  text-align: center;
+  background: #1c1c22;
+  border-radius: 99px;
+}
+
+/* The Layers panel and Footprint Settings. On the left with no backdrop, so the
+   newest candles stay visible. */
+.popup {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  left: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 23rem;
+  max-height: calc(100% - 1rem);
+  padding: 0.9rem;
+  overflow-y: auto;
+  font-size: 0.8125rem;
+  background: #18181b;
+  border: 1px solid #2a2a31;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+}
+
+.popup > * {
+  flex: none;
+}
+
+.popup header,
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.popup h2 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.popup h3 {
+  margin: 0.25rem 0 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.popup small {
+  display: block;
+  color: var(--muted);
+}
+
+.popup footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.popup button {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.popup input[type='number'] {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  font: inherit;
+  color: inherit;
+  background: #101013;
+  border: 1px solid #2a2a31;
+  border-radius: 6px;
+}
+
+.popup .field-row input[type='number'] {
+  width: 4.5rem;
+  text-align: center;
+}
+
+.popup input[type='range'],
+.popup input[type='checkbox'] {
+  accent-color: #4be3f5;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  border: 1px solid #2a2a31;
+  border-radius: 8px;
+}
+
+.box.field-row {
+  flex-direction: row;
+}
+
+.popup .box.link {
+  background: none;
+}
+
+.options {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.popup .option {
+  padding: 0.35rem 0.5rem;
+  background: #222227;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.popup .options .option {
+  flex: 1;
+  text-align: center;
+}
+
+.popup .option[aria-pressed='true'] {
+  font-weight: 600;
+  color: #4be3f5;
+  border-color: #4be3f5;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.pair label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  color: #a1a1aa;
+}
+
+.popup .switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.15rem 0;
+  background: none;
+  border: 0;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 2.4rem;
+  height: 1.35rem;
+  background: #3a3a42;
+  border-radius: 99px;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  background: #e4e4ea;
+  border-radius: 50%;
+  transition: transform 0.12s;
+}
+
+[aria-checked='true'] > .switch {
+  background: #43c592;
+}
+
+[aria-checked='true'] > .switch::after {
+  transform: translateX(1.05rem);
+}
