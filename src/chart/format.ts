@@ -9,3 +9,10 @@ export function formatVolume(shares: number): string {
   if (size < 999_950) return `${sign}${(size / 1000).toFixed(1)}K`;
   return `${sign}${(size / 1_000_000).toFixed(1)}M`;
 }
+
+/** A change in shares: `+147.4K`, `-12.3K`, `0`. */
+export function formatDelta(shares: number): string {
+  const n = Math.round(shares);
+  if (n === 0) return '0';
+  return `${n > 0 ? '+' : ''}${formatVolume(n)}`;
+}

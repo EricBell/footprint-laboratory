@@ -2,16 +2,22 @@
  * Everything a layer needs to draw one frame. Coordinates are device pixels,
  * so rectangles can be snapped to whole pixels at any display scaling.
  */
+import type { FootprintSettings } from '../../analytics';
 import type { ChartData } from '../data';
 import type { PriceScale, TimeLabel } from '../scales';
 
 export interface Frame {
   ctx: CanvasRenderingContext2D;
   data: ChartData;
+  settings: FootprintSettings;
+  /** True when footprint cells are drawn in place of plain candles. */
+  cells: boolean;
+  /** Height of the strip between the plot and the time axis; 0 when hidden. */
+  stripHeight: number;
   /** Canvas size. */
   width: number;
   height: number;
-  /** The plot, left of the price axis and above the time axis. */
+  /** The plot, left of the price axis and above the strip and time axis. */
   plotWidth: number;
   plotHeight: number;
   /** Device pixels per CSS pixel. */

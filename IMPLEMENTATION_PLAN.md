@@ -410,7 +410,7 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | 05 Bar builder + strip | #10 | Done |
 | 06 Footprint marks | #12 | Done |
 | 07 Chart engine skeleton | #14 | Done |
-| 08 Footprint rendering ★ | — | Not started |
+| 08 Footprint rendering ★ | #22 | Done |
 | 09 TTG chrome | — | Not started |
 | 10 Clock + controller | — | Not started |
 | 11 Live playback UI ★ | — | Not started |
