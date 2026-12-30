@@ -269,7 +269,7 @@ All pure functions over `(tape, revealedUpTo, settings)`. Closed bars are cached
 | Sell imbalance (red bid) | `bid[r] ≥ ratio × ask[r+1]`, same zero and min-vol handling |
 | Big cluster | Row vol ≥ `bigClusterVol` (0 = off) |
 | Stacked zone | ≥ `minStackedLevels` adjacent rows with the same-side imbalance in one bar. The zone spans those rows and extends right until a later trade crosses the far edge (buy zone: trade below zone low; sell zone: trade above zone high) |
-| UA | At the high row (and separately the low row): bid > 0 and ask > 0 |
+| UA | At the high row (and separately the low row): bid > 0 and ask > 0. None on a one-row bar (Figure 7 at 0:01) |
 | EXH | At the high row: rowVol(high) < 25% × rowVol(high−1). Same at the low |
 
 Check against Figure 1: the 14:15 high has 336 + 939 = 1,275, which is about 6% of 4.5K + 16.5K. So it is EXH ✔.
