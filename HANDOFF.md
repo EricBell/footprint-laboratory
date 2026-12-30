@@ -10,14 +10,14 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 
 | Done and merged | Issue |
 |---|---|
-| Chunks 01–09: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome | #2, #4, #6, #8, #10, #12, #14, #22, #26 |
+| Chunks 01–10: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28 |
 | Vertical drag and price-axis stretching | #15 |
 | Drag the time axis to scale it | #19 |
 | Generator: less balanced bid/ask split | #17 |
 | Generator: realistic volume at candle extremes | #23 |
 
 - **In progress:** nothing.
-- **Next:** chunk 10, session clock and playback controller.
+- **Next:** chunk 11, live playback UI (wires `playback/` into the chart; decide open question 7).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:** at 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix). The info row and tags can cover the highest candles. The temporary debug panel stays until chunk 11.

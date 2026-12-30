@@ -1,0 +1,171 @@
+/**
+ * Playback controller (HANDOFF §7): reveals the session one second at a time.
+ *
+ * About once a second it reads the clock and hands every second in `(lastT, T]`
+ * to its subscribers, in order and exactly once. After a gap (throttled tab,
+ * sleeping PC) the missed seconds are all delivered, so orders will trigger in
+ * the right order.
+ */
+import { RTH_LAST_SEC } from '../engine';
+import { SessionClock, type ClockOptions } from './clock';
+
+/**
+ * Subscribers run stage by stage in this order, whatever order they subscribed
+ * in. Within a stage they run in subscription order.
+ */
+export const STAGES = ['bars', 'fills', 'drills', 'view'] as const;
+export type Stage = (typeof STAGES)[number];
+
+export interface Subscriber {
+  /** Called for each revealed session second. All stages see one second before the next. */
+  onSecond?: (sec: number) => void;
+  /** Called once after a batch of new seconds, with the last one. For drills and redraws. */
+  onTick?: (sec: number) => void;
+}
+
+export type PlaybackState = 'idle' | 'running' | 'paused' | 'ended';
+
+/** The part of `document` used to re-sync when the tab is shown again. */
+export interface VisibilitySource {
+  addEventListener(type: 'visibilitychange', listener: () => void): void;
+  removeEventListener(type: 'visibilitychange', listener: () => void): void;
+}
+
+export interface ControllerOptions extends ClockOptions {
+  setTimer?: (callback: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
+  /** Defaults to `document`, if there is one. */
+  visibility?: VisibilitySource | null;
+}
+
+/** Wake just after a second boundary, so an early timer doesn't skip a beat. */
+const TIMER_SLACK_MS = 5;
+
+export class PlaybackController {
+  private readonly clock: SessionClock;
+  private readonly setTimer: (callback: () => void, ms: number) => unknown;
+  private readonly clearTimer: (handle: unknown) => void;
+  private readonly visibility: VisibilitySource | null;
+  private readonly subscribers = new Map<Stage, Set<Subscriber>>(
+    STAGES.map((stage) => [stage, new Set<Subscriber>()]),
+  );
+  private timer: unknown = null;
+  private current: PlaybackState = 'idle';
+  private last: number;
+  private delivering = false;
+
+  constructor({
+    setTimer = (callback, ms) => setTimeout(callback, ms),
+    clearTimer = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    visibility = typeof document === 'undefined' ? null : document,
+    ...clock
+  }: ControllerOptions = {}) {
+    this.clock = new SessionClock(clock);
+    this.setTimer = setTimer;
+    this.clearTimer = clearTimer;
+    this.visibility = visibility;
+    this.last = this.clock.startSec - 1;
+  }
+
+  get state(): PlaybackState {
+    return this.current;
+  }
+
+  /** The last second delivered; `startSec − 1` before the start. */
+  get lastSec(): number {
+    return this.last;
+  }
+
+  /** Returns the function that unsubscribes. */
+  subscribe(stage: Stage, subscriber: Subscriber): () => void {
+    const set = this.subscribers.get(stage) as Set<Subscriber>;
+    set.add(subscriber);
+    return () => void set.delete(subscriber);
+  }
+
+  /** Starts the clock and delivers the first second at once. */
+  start(): void {
+    if (this.current !== 'idle') return;
+    this.current = 'running';
+    this.clock.start();
+    this.visibility?.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.sync();
+  }
+
+  /** Delivers what has already elapsed, then holds market time still. */
+  pause(): void {
+    this.sync();
+    if (this.current !== 'running') return;
+    this.current = 'paused';
+    this.clock.pause();
+    this.cancelTimer();
+  }
+
+  resume(): void {
+    if (this.current !== 'paused') return;
+    this.current = 'running';
+    this.clock.resume();
+    this.sync();
+  }
+
+  /** Delivers what has already elapsed, then ends playback for good. */
+  stop(): void {
+    this.sync();
+    this.end();
+  }
+
+  /** Catches up with the clock. Safe to call at any time. */
+  sync(): void {
+    // A subscriber calling back in must not deliver a second out of turn.
+    if (this.current !== 'running' || this.delivering) return;
+    const target = Math.min(RTH_LAST_SEC, Math.floor(this.clock.marketSec()));
+    try {
+      if (target > this.last) this.deliver(target);
+    } finally {
+      // Also after a subscriber throws, so one error doesn't freeze playback.
+      if (this.last >= RTH_LAST_SEC) this.end();
+      else this.schedule();
+    }
+  }
+
+  private deliver(target: number): void {
+    this.delivering = true;
+    try {
+      const from = this.last;
+      // `stop` from a subscriber ends the batch after the current second.
+      while (this.last < target && this.state !== 'ended') {
+        const sec = ++this.last;
+        this.each((s) => s.onSecond?.(sec));
+      }
+      if (this.last > from) this.each((s) => s.onTick?.(this.last));
+    } finally {
+      this.delivering = false;
+    }
+  }
+
+  private each(call: (subscriber: Subscriber) => void): void {
+    for (const set of this.subscribers.values()) set.forEach(call);
+  }
+
+  private schedule(): void {
+    this.cancelTimer();
+    // `pause` or `stop` from a subscriber leaves no timer behind.
+    if (this.current !== 'running') return;
+    const sec = this.clock.marketSec();
+    const ms = ((Math.floor(sec) + 1 - sec) * 1000) / this.clock.speed;
+    this.timer = this.setTimer(() => this.sync(), Math.ceil(ms) + TIMER_SLACK_MS);
+  }
+
+  private cancelTimer(): void {
+    if (this.timer !== null) this.clearTimer(this.timer);
+    this.timer = null;
+  }
+
+  private end(): void {
+    this.current = 'ended';
+    this.cancelTimer();
+    this.visibility?.removeEventListener('visibilitychange', this.onVisibilityChange);
+  }
+
+  private readonly onVisibilityChange = (): void => this.sync();
+}
