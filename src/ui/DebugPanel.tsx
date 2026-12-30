@@ -25,8 +25,7 @@ export function DebugPanel() {
 
   return (
     <section className="debug">
-      <h1>Footprint Lab</h1>
-      <p className="muted">Temporary debug panel. The chart arrives in later chunks.</p>
+      <h1>Debug (temporary)</h1>
       <form onSubmit={submit}>
         <label htmlFor="seed">Session number</label>
         <input
