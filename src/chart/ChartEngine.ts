@@ -15,7 +15,7 @@ import {
   type Frame,
 } from './layers';
 import { cellsReadable, stripHeight } from './layout';
-import { fitRange, shiftRange, stretchRange, type PriceRange } from './priceRange';
+import { autoFitRange, shiftRange, stretchRange, type PriceRange } from './priceRange';
 import { priceLabels, timeLabels, type PriceScale } from './scales';
 import { theme } from './theme';
 import {
@@ -253,7 +253,7 @@ export class ChartEngine {
   private priceRange(): PriceRange | null {
     if (this.manualRange || !this.data) return this.manualRange;
     const [from, to] = visibleRange(this.view, this.data.bars.length, this.plotWidth);
-    return fitRange(this.data.bars, from, to);
+    return autoFitRange(this.data.bars, from, to);
   }
 
   private onPointerDown(e: PointerEvent): void {
