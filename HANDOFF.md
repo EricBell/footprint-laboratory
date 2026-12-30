@@ -10,7 +10,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 
 | Done and merged | Issue |
 |---|---|
-| Chunks 01–13: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39 |
+| Chunks 01–14: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier, EMA, VWAP and ORH | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39, #41 |
 | Vertical drag and price-axis stretching | #15 |
 | Drag the time axis to scale it | #19 |
 | Generator: less balanced bid/ask split | #17 |
@@ -18,7 +18,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Auto-fit today's bars while they are on screen | #33 |
 
 - **In progress:** nothing.
-- **Next:** chunk 14 (EMA, VWAP, ORH) or 16 (market events).
+- **Next:** chunk 15 (support and resistance) or 16 (market events).
 - **Open issues outside the plan, not approved:** playback speed (#30), volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
@@ -35,6 +35,10 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - Imbalance colors appear in Bid×Ask only; POC, UA, EXH, big cluster (white box) and zones appear in every mode. Zones also show over plain candles.
   - A mitigated zone stays, ending at the candle that crossed it. A zone from the forming candle is fainter and can disappear.
   - Profile mode is bid and ask bars around a center line, with no numbers.
+- **As built (chunk 14):**
+  - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH is faint and labeled `ORH forming` until 09:45.
+  - The lines don't affect auto-fit. The ORH label moves left of the newest bar rather than cover it.
+  - A removed tag leaves a `+ EMA` / `+ VWAP` chip. Indicator choices are saved; Reset to Defaults leaves them alone.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 
