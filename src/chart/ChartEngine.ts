@@ -4,6 +4,7 @@
  */
 import type { ChartData } from './data';
 import { drawAxes, drawCandles, drawGrid, drawVolumeBars, type Frame } from './layers';
+import { fitRange, shiftRange, stretchRange, type PriceRange } from './priceRange';
 import { priceLabels, timeLabels, type PriceScale } from './scales';
 import { theme } from './theme';
 import {
@@ -32,7 +33,9 @@ export class ChartEngine {
   private cssWidth = 0;
   private dpr = 1;
   private frameRequest = 0;
-  private dragX: number | null = null;
+  /** Null while auto-fit is on. */
+  private manualRange: PriceRange | null = null;
+  private drag: { target: 'plot' | 'priceAxis'; x: number; y: number } | null = null;
   private readonly observer: ResizeObserver;
   private readonly listeners = new AbortController();
 
@@ -56,12 +59,19 @@ export class ChartEngine {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       canvas.addEventListener(type, () => this.endDrag(), { signal });
     }
+    canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e), { signal });
   }
 
-  /** New bars. `reset` goes back to the newest ones, as for a new session. */
+  /**
+   * New bars. `reset` goes back to the newest ones with auto-fit on, as for a
+   * new session.
+   */
   setData(data: ChartData, reset = true): void {
     this.data = data;
-    if (reset) this.view = initialViewport(data.bars.length);
+    if (reset) {
+      this.view = initialViewport(data.bars.length);
+      this.manualRange = null;
+    }
     this.requestRender();
   }
 
@@ -105,21 +115,63 @@ export class ChartEngine {
     this.update(zoomAt(this.view, factor, x, this.plotWidth));
   }
 
+  private get plotCssHeight(): number {
+    return this.canvas.clientHeight - TIME_AXIS_HEIGHT;
+  }
+
+  private onPriceAxis(e: MouseEvent): boolean {
+    return e.offsetX >= this.plotWidth && e.offsetY < this.plotCssHeight;
+  }
+
+  /** The price range on screen: the user's, or fitted to the visible bars. */
+  private priceRange(): PriceRange | null {
+    if (this.manualRange || !this.data) return this.manualRange;
+    const [from, to] = visibleRange(this.view, this.data.bars.length, this.plotWidth);
+    return fitRange(this.data.bars, from, to);
+  }
+
   private onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
-    this.dragX = e.clientX;
+    const target = this.onPriceAxis(e) ? 'priceAxis' : 'plot';
+    this.drag = { target, x: e.clientX, y: e.clientY };
     this.canvas.setPointerCapture(e.pointerId);
-    this.canvas.style.cursor = 'grabbing';
+    this.canvas.style.cursor = target === 'plot' ? 'grabbing' : 'ns-resize';
   }
 
   private onPointerMove(e: PointerEvent): void {
-    if (this.dragX === null) return;
-    this.update(pan(this.view, e.clientX - this.dragX));
-    this.dragX = e.clientX;
+    const { drag } = this;
+    if (!drag) {
+      this.canvas.style.cursor = this.onPriceAxis(e) ? 'ns-resize' : '';
+      return;
+    }
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (drag.target === 'priceAxis') {
+      // Stretching switches auto-fit off; a click without movement doesn't.
+      const range = this.priceRange();
+      if (range && dy !== 0) {
+        this.manualRange = stretchRange(range, dy);
+        this.requestRender();
+      }
+      return;
+    }
+    if (this.manualRange) {
+      const height = this.plotCssHeight * (1 - TOP_PADDING - BOTTOM_PADDING);
+      this.manualRange = shiftRange(this.manualRange, dy, height);
+    }
+    this.update(pan(this.view, dx));
+  }
+
+  private onDoubleClick(e: MouseEvent): void {
+    if (!this.onPriceAxis(e)) return;
+    this.manualRange = null;
+    this.requestRender();
   }
 
   private endDrag(): void {
-    this.dragX = null;
+    this.drag = null;
     this.canvas.style.cursor = '';
   }
 
@@ -155,20 +207,11 @@ export class ChartEngine {
     const plotHeight = this.canvas.height - Math.round(TIME_AXIS_HEIGHT * dpr);
     if (plotHeight <= 0) return null;
 
-    // Auto price range: fit the visible bars.
     const [from, to] = visibleRange(view, data.bars.length, plotCssWidth);
-    let low = Infinity;
-    let high = -Infinity;
-    for (let i = from; i < to; i++) {
-      const bar = data.bars[i];
-      if (!bar) continue;
-      low = Math.min(low, bar.low);
-      high = Math.max(high, bar.high);
-    }
-    if (low > high) return null;
+    const range = this.priceRange();
+    if (!range) return null;
     const scale: PriceScale = {
-      low,
-      high: Math.max(high, low + 1),
+      ...range,
       top: plotHeight * TOP_PADDING,
       bottom: plotHeight * (1 - BOTTOM_PADDING),
     };

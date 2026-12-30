@@ -20,6 +20,7 @@ export function drawAxes(f: Frame): void {
   ctx.fillStyle = theme.axisText;
   for (const price of f.priceTicks) {
     const y = Math.round(priceToY(f.scale, price));
+    if (y < 7 * dpr) continue; // the top edge would cut it off
     ctx.fillText(formatPrice(price, f.data.tickSize), f.plotWidth + Math.round(10 * dpr), y);
   }
 
