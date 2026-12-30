@@ -14,6 +14,9 @@ export const theme = {
   cellBid: '#5e2c37',
   cellAsk: '#1f5c4a',
   cellText: '#e4e4ea',
+  /** Volume-mode histogram. */
+  cellVolume: '#2c4a72',
+  bigCluster: '#f4f4f5',
   buyText: '#56e8ae',
   sellText: '#ff8794',
   poc: '#e0aa2e',

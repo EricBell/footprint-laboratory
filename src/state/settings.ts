@@ -1,8 +1,10 @@
 /** Footprint settings and layer switches, saved in the browser. */
 import { create } from 'zustand';
 import {
+  CELL_MODES,
   DEFAULT_FOOTPRINT_SETTINGS,
   TICK_MULTIPLIERS,
+  type CellMode,
   type FootprintSettings,
   type TickMultiplier,
 } from '../analytics';
@@ -48,11 +50,11 @@ export function cleanFootprint(value: unknown): FootprintSettings {
     IMBALANCE_RATIO.max,
   );
   return {
-    // The other modes and 'auto' come with chunk 13.
-    cellMode: 'bidAsk',
-    tickMultiplier: TICK_MULTIPLIERS.includes(v.tickMultiplier as TickMultiplier)
-      ? (v.tickMultiplier as TickMultiplier)
-      : d.tickMultiplier,
+    cellMode: CELL_MODES.includes(v.cellMode as CellMode) ? (v.cellMode as CellMode) : d.cellMode,
+    tickMultiplier:
+      v.tickMultiplier === 'auto' || TICK_MULTIPLIERS.includes(v.tickMultiplier as TickMultiplier)
+        ? (v.tickMultiplier as TickMultiplier | 'auto')
+        : d.tickMultiplier,
     imbalanceRatio: Math.round(ratio * 10) / 10,
     minImbalanceVol: shares(v.minImbalanceVol, d.minImbalanceVol),
     bigClusterVol: shares(v.bigClusterVol, d.bigClusterVol),

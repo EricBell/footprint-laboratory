@@ -1,5 +1,5 @@
 /** When there is room for numbers, and how much. CSS pixels. */
-import type { FootprintSettings } from '../analytics';
+import { TICK_MULTIPLIERS, type FootprintSettings, type TickMultiplier } from '../analytics';
 
 /** Narrowest bar slot that fits `bid | ask` cells. */
 export const MIN_CELL_BAR_WIDTH = 76;
@@ -12,6 +12,21 @@ const STRIP_PADDING = 6;
 
 export function cellsReadable(barWidth: number, rowHeight: number): boolean {
   return barWidth >= MIN_CELL_BAR_WIDTH && rowHeight >= MIN_CELL_ROW_HEIGHT;
+}
+
+/** Auto picks rows at least this tall. */
+const AUTO_ROW_HEIGHT = 13;
+/** It keeps the current rows down to this height... */
+const AUTO_KEEP_HEIGHT = 12;
+/** ...until finer rows would be at least this tall, so it doesn't flicker. */
+const AUTO_FINER_HEIGHT = 15;
+
+/** The Auto tick multiplier (HANDOFF §6.1), given the pixel height of one tick. */
+export function autoTickMult(tickHeight: number, current: TickMultiplier): TickMultiplier {
+  const smallest = (height: number) => TICK_MULTIPLIERS.find((m) => m * tickHeight >= height);
+  if (current * tickHeight < AUTO_KEEP_HEIGHT) return smallest(AUTO_ROW_HEIGHT) ?? 20;
+  const finer = smallest(AUTO_FINER_HEIGHT);
+  return finer !== undefined && finer < current ? finer : current;
 }
 
 export type StripRow = 'Vol' | 'Δ' | 'Δ%' | 'CVD' | 'Max' | 'Min';
