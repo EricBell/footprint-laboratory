@@ -4,7 +4,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 
 - **Source requirements:** `C:\Users\Eric\Documents\Footprint_Lab_Requirements_v4.odt` (in WSL: `/mnt/c/Users/Eric/Documents/Footprint_Lab_Requirements_v4.odt`). It has 8 figures. Figure 1 (the SPY 3min chart), Figure 6 (Footprint Settings) and Figure 7 (a candle as it develops) are the main visual references.
 - **Figures:** the 8 figures are in `docs/reference/`, so the .odt is not needed to check the look. (It was not reachable from the Linux machine used for chunks 05–09.)
-- **Workflow rule:** for every feature or fix, open a GitHub issue first, **wait for the user's approval**, then implement on a branch. Commit (`Fixes #N`), push, open a PR and merge only when the user asks.
+- **Workflow rule:** for every feature or fix, open a GitHub issue first, **wait for the user's approval**, then implement on a branch and commit (`Fixes #N`). Push, open a PR and merge only when the user asks. The issue lists the choices made ("change before approving"). Before pushing, mark the work done here and in the plan's status table, on the same branch.
 
 ## Current state (2026-12-29)
 
@@ -22,7 +22,15 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 - **Open issues outside the plan, not approved:** playback speed (#30), volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
-- **Known gaps:** at 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix). The info row and tags can cover the highest candles.
+- **Known gaps:**
+  - At 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix).
+  - The info row and tags can cover the highest candles.
+  - Stacked zones, min stacked levels and big cluster vol are saved but not drawn until chunk 13; NL3 and marker layout wait for chunk 18.
+- **As built (chunks 10–12, where it adds to the sections below):**
+  - `playback/`: `SessionClock` and `PlaybackController`; subscribers run in the stages bars → fills → drills → view. `state/playback.ts` owns the controller and resets on a session load.
+  - Every session starts at 09:30. Before Start only the history days show. Badge: READY, LIVE, PAUSED, ENDED. No auto-pause when hidden.
+  - Sideways drag or scroll stops following the newest bar; the Live button resumes. Auto-fit fits only today's bars while any are on screen (at least 40 ticks).
+  - Settings and layers are saved in IndexedDB (`persistence/db.ts`, `state/settings.ts`). Both popups open on the left so the live candle stays visible.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 
@@ -325,11 +333,11 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
   4. Ask the chart to redraw.
   
   Processing missed seconds in order matters, because browsers throttle background tabs. On refocus we catch up exactly, and limit and stop orders trigger in the right order.
-- **Session start:** the history days are already on the chart, and you can scroll back through them (R27). Day 0 starts at 09:30:00 with the first forming candle showing one row. Optional (proposed): a start-time picker to begin later in the day, with the earlier part already revealed.
+- **Session start:** the history days are already on the chart, and you can scroll back through them (R27). Day 0 starts at 09:30:00 with the first forming candle showing one row. No start-time picker (decided in chunk 11).
 - **End:** at 16:00 or when you press Stop. The session record is saved.
 - **Countdown tag** on the price axis: `tf·60 − (T mod tf·60)`, as mm:ss.
 - The clock shows market time, e.g. `14:29:13 UTC-5`. A fixed ET offset is fine for synthetic data.
-- The LIVE badge reads LIVE in a live session, PAUSED when paused and REPLAY in replay.
+- The badge reads READY before Start, LIVE while playing, PAUSED when paused, ENDED after Stop or 16:00, and REPLAY in replay.
 
 ---
 
@@ -461,10 +469,10 @@ New questions from this plan. The proposed default is used if left unanswered:
 | # | Question | Proposed default |
 |---|---|---|
 | 1 | Replay runs in real time only, so a full day takes 6.5 h. Allow jumping to the next event or trade in replay? | Yes, "jump to next mark" in replay only. Live sessions stay real time |
-| 2 | Pause automatically when the tab is hidden or the PC sleeps? | No. The clock catches up. An optional setting can pause when hidden |
+| 2 | Pause automatically when the tab is hidden or the PC sleeps? | **Decided (chunk 10): no.** The clock catches up |
 | 3 | Buying power | 4× equity intraday |
 | 4 | Commissions | $0, configurable |
 | 5 | Limit-order fill rule | Trade-through, or at-price after the queue volume is used up (section 10) |
 | 6 | Drill frequency | At most ~8 per session, at least 10 market minutes apart |
-| 7 | Start a session later than 09:30? | Optional start-time picker, default 09:30 |
+| 7 | Start a session later than 09:30? | **Decided (chunk 11): no picker.** Always 09:30 |
 | 8 | Swing reversal size for S/R hits | 10 ticks (SPY) |
