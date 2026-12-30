@@ -5,4 +5,4 @@
  * change would make the same seed produce a different market, so replays of
  * older sessions can warn that the data differs.
  */
-export const GENERATOR_VERSION = '0.2.0';
+export const GENERATOR_VERSION = '0.3.0';

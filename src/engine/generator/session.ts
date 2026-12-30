@@ -56,6 +56,7 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
       path,
       substream(seed, `flow/day${dayIndex}`),
       substream(seed, `pressure/day${dayIndex}`),
+      substream(seed, `finished/day${dayIndex}`),
     );
     const close = path[RTH_SECONDS - 1] as Tick;
     days.push({ dayIndex, date, open, close });
