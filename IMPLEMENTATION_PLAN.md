@@ -413,7 +413,7 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | 08 Footprint rendering ★ | #22 | Done |
 | 09 TTG chrome | #26 | Done |
 | 10 Clock + controller | #28 | Done |
-| 11 Live playback UI ★ | — | Not started |
+| 11 Live playback UI ★ | #32, #33 | Done |
 | 12 Settings dialog + Layers | — | Not started |
 | 13 Display modes, zones, Auto | — | Not started |
 | 14 EMA, VWAP, ORH | — | Not started |
