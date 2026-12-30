@@ -37,6 +37,27 @@ describe('aggressor split', () => {
     expect(share(same.length, moved.length)).toBeLessThan(0.85);
   });
 
+  it('tags EXH on 8-20% and UA on 70-95% of highs and lows (issue #23)', () => {
+    let exhausted = 0;
+    let unfinished = 0;
+    for (const bar of bars) {
+      const marks = footprintMarks(bar, DEFAULT_FOOTPRINT_SETTINGS);
+      exhausted += Number(marks.exhaustionHigh) + Number(marks.exhaustionLow);
+      unfinished += Number(marks.unfinishedHigh) + Number(marks.unfinishedLow);
+    }
+    const extremes = 2 * bars.length;
+    expect(share(exhausted, extremes)).toBeGreaterThan(0.08);
+    expect(share(exhausted, extremes)).toBeLessThan(0.2);
+    expect(share(unfinished, extremes)).toBeGreaterThan(0.7);
+    expect(share(unfinished, extremes)).toBeLessThan(0.95);
+  });
+
+  // 5,385,490,771 shares is what generator 0.2.0 made for these 20 seeds.
+  it('keeps total volume within 2% of generator 0.2.0', () => {
+    const total = bars.reduce((sum, b) => sum + b.volume, 0);
+    expect(Math.abs(total / 5_385_490_771 - 1)).toBeLessThan(0.02);
+  });
+
   it('gives a 3x diagonal imbalance on 5-20% of rows', () => {
     let rows = 0;
     let buy = 0;
