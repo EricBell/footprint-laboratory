@@ -19,7 +19,9 @@ import { fitRange, shiftRange, stretchRange, type PriceRange } from './priceRang
 import { priceLabels, timeLabels, type PriceScale } from './scales';
 import { theme } from './theme';
 import {
+  barAt,
   clampViewport,
+  toNewest,
   indexToX,
   initialViewport,
   pan,
@@ -34,10 +36,21 @@ import {
 const PRICE_AXIS_WIDTH = 68;
 const TIME_AXIS_HEIGHT = 28;
 /** Empty share of the plot above the highest visible price and below the lowest. */
-const TOP_PADDING = 0.06;
+const TOP_PADDING = 0.11;
 const BOTTOM_PADDING = 0.1;
 const WHEEL_ZOOM_SPEED = 0.0015;
 const WHEEL_LINE_PX = 16;
+
+/** A button press zooms by this factor, or scrolls this share of the plot. */
+const ZOOM_STEP = 1.25;
+const SCROLL_SHARE = 0.2;
+
+/** What the chrome around the chart needs to hear about. */
+export interface ChartEvents {
+  /** The bar under the pointer, or null. */
+  onHover?: (index: number | null) => void;
+  onAutoFit?: (on: boolean) => void;
+}
 
 type DragTarget = 'plot' | 'priceAxis' | 'timeAxis';
 const HOVER_CURSOR: Record<DragTarget, string> = {
@@ -59,7 +72,12 @@ export class ChartEngine {
   private readonly observer: ResizeObserver;
   private readonly listeners = new AbortController();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  private hovered: number | null = null;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly events: ChartEvents = {},
+  ) {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('2D canvas is not available');
     this.ctx = ctx;
@@ -76,6 +94,7 @@ export class ChartEngine {
     canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false, signal });
     canvas.addEventListener('pointerdown', (e) => this.onPointerDown(e), { signal });
     canvas.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal });
+    canvas.addEventListener('pointerleave', () => this.hover(null), { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       canvas.addEventListener(type, () => this.endDrag(), { signal });
     }
@@ -90,8 +109,38 @@ export class ChartEngine {
     this.data = data;
     if (reset) {
       this.view = initialViewport(data.bars.length);
-      this.manualRange = null;
+      this.setManualRange(null);
+      this.hover(null);
     }
+    this.requestRender();
+  }
+
+  zoomIn(): void {
+    this.zoom(ZOOM_STEP);
+  }
+
+  zoomOut(): void {
+    this.zoom(1 / ZOOM_STEP);
+  }
+
+  /** -1 shows earlier bars, 1 later ones. */
+  scroll(direction: -1 | 1): void {
+    this.update(pan(this.view, -direction * this.plotWidth * SCROLL_SHARE));
+  }
+
+  /** The starting view: newest bars, default width, auto-fit. */
+  reset(): void {
+    if (this.data) this.setData(this.data);
+  }
+
+  /** Back to the newest bars. */
+  goLive(): void {
+    if (this.data) this.update(toNewest(this.view, this.data.bars.length));
+  }
+
+  /** Turning auto-fit off keeps the prices now on screen. */
+  setAutoFit(on: boolean): void {
+    this.setManualRange(on ? null : this.priceRange());
     this.requestRender();
   }
 
@@ -100,6 +149,22 @@ export class ChartEngine {
     this.observer.disconnect();
     cancelAnimationFrame(this.frameRequest);
     this.frameRequest = 0;
+  }
+
+  private zoom(factor: number): void {
+    this.update(zoomAt(this.view, factor, this.plotWidth / 2, this.plotWidth));
+  }
+
+  private setManualRange(range: PriceRange | null): void {
+    const wasAuto = this.manualRange === null;
+    this.manualRange = range;
+    if (wasAuto !== (range === null)) this.events.onAutoFit?.(range === null);
+  }
+
+  private hover(index: number | null): void {
+    if (index === this.hovered) return;
+    this.hovered = index;
+    this.events.onHover?.(index);
   }
 
   private get plotWidth(): number {
@@ -168,6 +233,9 @@ export class ChartEngine {
 
   private onPointerMove(e: PointerEvent): void {
     const { drag } = this;
+    if (this.data) {
+      this.hover(barAt(this.view, e.offsetX, this.data.bars.length, this.plotWidth));
+    }
     if (!drag) {
       this.canvas.style.cursor = HOVER_CURSOR[this.targetAt(e)];
       return;
@@ -184,7 +252,7 @@ export class ChartEngine {
       // Stretching switches auto-fit off; a click without movement doesn't.
       const range = this.priceRange();
       if (range && dy !== 0) {
-        this.manualRange = stretchRange(range, dy);
+        this.setManualRange(stretchRange(range, dy));
         this.requestRender();
       }
       return;
@@ -199,9 +267,7 @@ export class ChartEngine {
   private onDoubleClick(e: MouseEvent): void {
     const target = this.targetAt(e);
     if (target === 'timeAxis') this.update(resetBarWidth(this.view, this.plotWidth));
-    if (target !== 'priceAxis') return;
-    this.manualRange = null;
-    this.requestRender();
+    if (target === 'priceAxis') this.setAutoFit(true);
   }
 
   private endDrag(): void {
@@ -274,7 +340,7 @@ export class ChartEngine {
       x: (index) => indexToX(view, index + 0.5, plotCssWidth) * dpr,
       scale,
       priceTicks: priceLabels(scale, 0, plotHeight, 34 * dpr),
-      timeLabels: timeLabels(data.bars, from, to, view.barWidth, data.dates, 64),
+      timeLabels: timeLabels(data.bars, from, to, view.barWidth, data.dates, 64, data.timeframe),
     };
   }
 }

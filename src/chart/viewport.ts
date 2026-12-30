@@ -67,6 +67,18 @@ export function resetBarWidth(v: Viewport, plotWidth: number): Viewport {
   return zoomAt(v, DEFAULT_BAR_WIDTH / v.barWidth, plotWidth / 2, plotWidth);
 }
 
+/** The bar under `x`, or null beside the data. */
+export function barAt(v: Viewport, x: number, barCount: number, plotWidth: number): number | null {
+  if (x < 0 || x >= plotWidth) return null;
+  const index = Math.floor(xToIndex(v, x, plotWidth));
+  return index >= 0 && index < barCount ? index : null;
+}
+
+/** Back to the newest bars, keeping the bar width. */
+export function toNewest(v: Viewport, barCount: number): Viewport {
+  return { ...v, right: initialViewport(barCount).right };
+}
+
 /** Bars at least partly on screen, as `[from, to)`. */
 export function visibleRange(v: Viewport, barCount: number, plotWidth: number): [number, number] {
   const from = Math.max(0, Math.floor(xToIndex(v, 0, plotWidth)));

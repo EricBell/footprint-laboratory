@@ -41,7 +41,7 @@ export interface TimeLabel {
   day: boolean;
 }
 
-const MINUTE_STEPS = [3, 6, 15, 30, 60, 120, 180];
+const MINUTE_STEPS = [1, 2, 3, 5, 6, 10, 15, 30, 60, 120, 180];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** '2026-12-28' → 'Mon 28'. */
@@ -61,8 +61,11 @@ export function timeLabels(
   barWidth: number,
   dates: ReadonlyMap<number, string>,
   minGap: number,
+  barMinutes: number,
 ): TimeLabel[] {
-  const minutes = MINUTE_STEPS.find((m) => (m / (MINUTE_STEPS[0] as number)) * barWidth >= minGap);
+  const minutes = MINUTE_STEPS.find(
+    (m) => m % barMinutes === 0 && (m / barMinutes) * barWidth >= minGap,
+  );
   const days: TimeLabel[] = [];
   const times: TimeLabel[] = [];
   for (let index = from; index < to; index++) {

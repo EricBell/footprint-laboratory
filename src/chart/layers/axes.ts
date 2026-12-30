@@ -19,11 +19,17 @@ export function drawAxes(f: Frame): void {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillStyle = theme.axisText;
+  const last = f.data.bars.at(-1);
+  const lastY = last ? Math.round(priceToY(f.scale, last.close)) : null;
   for (const price of f.priceTicks) {
     const y = Math.round(priceToY(f.scale, price));
     if (y < 7 * dpr) continue; // the top edge would cut it off
+    // Nor one that would peek out from behind the last-price tag.
+    if (lastY !== null && Math.abs(y - lastY) < 16 * dpr) continue;
     ctx.fillText(formatPrice(price, f.data.tickSize), f.plotWidth + Math.round(10 * dpr), y);
   }
+
+  drawLastPrice(f);
 
   ctx.textAlign = 'center';
   const middle = Math.round((f.plotHeight + f.stripHeight + f.height) / 2);
@@ -34,4 +40,31 @@ export function drawAxes(f: Frame): void {
     ctx.fillStyle = label.day ? theme.axisTextStrong : theme.axisText;
     ctx.fillText(label.text, x, middle);
   }
+}
+
+/** A dashed line at the newest price, with its tag on the price axis. */
+function drawLastPrice(f: Frame): void {
+  const { ctx, dpr, data } = f;
+  const bar = data.bars.at(-1);
+  if (!bar) return;
+  const y = Math.round(priceToY(f.scale, bar.close));
+  if (y < 0 || y > f.plotHeight) return;
+  const color = bar.close >= bar.open ? theme.up : theme.down;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, Math.floor(dpr));
+  ctx.setLineDash([5 * dpr, 4 * dpr]);
+  ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(0, y + 0.5);
+  ctx.lineTo(f.plotWidth, y + 0.5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = color;
+  ctx.fillRect(f.plotWidth + 2 * dpr, y - 10 * dpr, f.width - f.plotWidth - 4 * dpr, 20 * dpr);
+  ctx.fillStyle = theme.background;
+  ctx.textAlign = 'left';
+  ctx.font = `bold ${12 * dpr}px ${theme.font}`;
+  ctx.fillText(formatPrice(bar.close, data.tickSize), f.plotWidth + 10 * dpr, y);
+  ctx.font = `${12 * dpr}px ${theme.font}`;
 }
