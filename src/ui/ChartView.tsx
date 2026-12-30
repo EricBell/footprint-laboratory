@@ -1,15 +1,28 @@
 /** The TTG-style screen: the chrome around the canvas chart. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarCache, type Timeframe } from '../analytics';
+import { BarCache, type TickMultiplier, type Timeframe } from '../analytics';
 import { ChartEngine, chartData } from '../chart';
 import { RTH_LAST_SEC, RTH_SECONDS, formatPrice } from '../engine';
-import { usePlaybackStore, useSessionStore } from '../state';
-import { BottomBar, ChartButtons, IndicatorTags, InfoRow, TopBar } from './ttg';
+import { usePlaybackStore, useSessionStore, useSettingsStore } from '../state';
+import {
+  BottomBar,
+  ChartButtons,
+  FootprintSettingsDialog,
+  IndicatorTags,
+  InfoRow,
+  LayersPanel,
+  TopBar,
+} from './ttg';
 
 export function ChartView() {
   const session = useSessionStore((s) => s.session);
   const playback = usePlaybackStore((s) => s.state);
   const sec = usePlaybackStore((s) => s.sec);
+  const footprint = useSettingsStore((s) => s.footprint);
+  const layers = useSettingsStore((s) => s.layers);
+  // 'auto' arrives in chunk 13; until then the settings only hold numbers.
+  const tickMult = footprint.tickMultiplier as TickMultiplier;
+  const [popup, setPopup] = useState<'layers' | 'settings' | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ChartEngine | null>(null);
   const [timeframe, setTimeframe] = useState<Timeframe>(3);
@@ -20,9 +33,9 @@ export function ChartView() {
   const data = useMemo(
     () =>
       session && cache
-        ? chartData(session, timeframe, { day: 0, sec }, { cache, countdown: playing })
+        ? chartData(session, timeframe, { day: 0, sec }, { cache, tickMult, countdown: playing })
         : null,
-    [session, cache, timeframe, sec, playing],
+    [session, cache, timeframe, tickMult, sec, playing],
   );
   /** What the chart last showed: a new session or timeframe resets the view. */
   const shown = useRef<{ cache: BarCache; timeframe: Timeframe } | null>(null);
@@ -47,6 +60,22 @@ export function ChartView() {
     engine.current?.setData(data, reset);
   }, [data, cache]);
 
+  // After the engine exists (the effects run in order).
+  useEffect(() => {
+    engine.current?.setSettings(footprint, layers.strip);
+  }, [footprint, layers.strip]);
+
+  useEffect(() => {
+    void useSettingsStore.getState().hydrate();
+  }, []);
+
+  useEffect(() => {
+    if (!popup) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [popup]);
+
   const chart = useCallback(() => engine.current, []);
   const bar = data?.bars[hovered ?? -1] ?? data?.bars.at(-1);
   const last = data?.bars.at(-1)?.close;
@@ -63,6 +92,9 @@ export function ChartView() {
         timeframe={timeframe}
         onTimeframe={setTimeframe}
         playback={playback}
+        layerCount={Number(layers.orderFlow) + Number(layers.strip)}
+        layersOpen={popup === 'layers'}
+        onLayers={() => setPopup((p) => (p === 'layers' ? null : 'layers'))}
       />
       <div className="chart-area">
         <canvas ref={canvas} className="chart" aria-label="Price chart" />
@@ -71,6 +103,10 @@ export function ChartView() {
           <IndicatorTags />
         </div>
         <ChartButtons chart={chart} autoFit={autoFit} />
+        {popup === 'layers' && (
+          <LayersPanel onClose={() => setPopup(null)} onSettings={() => setPopup('settings')} />
+        )}
+        {popup === 'settings' && <FootprintSettingsDialog onClose={() => setPopup(null)} />}
       </div>
       <BottomBar sec={clockSec} chart={chart} autoFit={autoFit} />
     </div>

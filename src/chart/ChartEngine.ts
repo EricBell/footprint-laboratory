@@ -2,7 +2,7 @@
  * Owns the canvas, the viewport and the render loop (HANDOFF §8). Not React.
  * It draws only when something changed, at most once per animation frame.
  */
-import { DEFAULT_FOOTPRINT_SETTINGS } from '../analytics';
+import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../analytics';
 import type { ChartData } from './data';
 import {
   drawAxes,
@@ -66,6 +66,8 @@ const HOVER_CURSOR: Record<DragTarget, string> = {
 export class ChartEngine {
   private readonly ctx: CanvasRenderingContext2D;
   private data: ChartData | null = null;
+  private settings: Readonly<FootprintSettings> = DEFAULT_FOOTPRINT_SETTINGS;
+  private showStrip = true;
   private view: Viewport = initialViewport(0);
   private cssWidth = 0;
   private dpr = 1;
@@ -127,6 +129,13 @@ export class ChartEngine {
       this.view = clampViewport(this.view, data.bars.length, this.plotWidth);
       this.hoverAtPointer();
     }
+    this.requestRender();
+  }
+
+  /** Changes what is marked and which strip rows are drawn. */
+  setSettings(settings: Readonly<FootprintSettings>, showStrip: boolean): void {
+    this.settings = settings;
+    this.showStrip = showStrip;
     this.requestRender();
   }
 
@@ -233,10 +242,14 @@ export class ChartEngine {
     this.rescale(zoomAt(this.view, factor, x, this.plotWidth));
   }
 
+  /** CSS pixels taken by the strip. */
+  private get stripCssHeight(): number {
+    return this.showStrip ? stripHeight(this.view.barWidth, this.settings) : 0;
+  }
+
   /** Height of the price plot, above the strip and the time axis. */
   private get plotCssHeight(): number {
-    const strip = stripHeight(this.view.barWidth, DEFAULT_FOOTPRINT_SETTINGS);
-    return this.canvas.clientHeight - TIME_AXIS_HEIGHT - strip;
+    return this.canvas.clientHeight - TIME_AXIS_HEIGHT - this.stripCssHeight;
   }
 
   /** What is under the pointer. The corner between the axes counts as the plot. */
@@ -343,7 +356,7 @@ export class ChartEngine {
     const plotCssWidth = this.plotWidth;
     if (!data || data.bars.length === 0 || plotCssWidth <= 0) return null;
     const plotWidth = Math.round(plotCssWidth * dpr);
-    const strip = Math.round(stripHeight(view.barWidth, DEFAULT_FOOTPRINT_SETTINGS) * dpr);
+    const strip = Math.round(this.stripCssHeight * dpr);
     const plotHeight = this.canvas.height - Math.round(TIME_AXIS_HEIGHT * dpr) - strip;
     if (plotHeight <= 0) return null;
 
@@ -362,7 +375,7 @@ export class ChartEngine {
     return {
       ctx: this.ctx,
       data,
-      settings: DEFAULT_FOOTPRINT_SETTINGS,
+      settings: this.settings,
       cells: cellsReadable(view.barWidth, rowHeight),
       stripHeight: strip,
       width: this.canvas.width,

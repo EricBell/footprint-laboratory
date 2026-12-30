@@ -16,6 +16,9 @@ export function TopBar({
   timeframe,
   onTimeframe,
   playback,
+  layerCount,
+  layersOpen,
+  onLayers,
 }: {
   symbol: string;
   price: string;
@@ -24,6 +27,10 @@ export function TopBar({
   timeframe: Timeframe;
   onTimeframe: (timeframe: Timeframe) => void;
   playback: PlaybackState;
+  /** Layers switched on. */
+  layerCount: number;
+  layersOpen: boolean;
+  onLayers: () => void;
 }) {
   return (
     <header className="ttg-bar ttg-top">
@@ -56,10 +63,16 @@ export function TopBar({
       </Stub>
       <span className={`live-badge ${playback}`}>● {BADGE[playback]}</span>
       <span className="spacer" />
-      <Stub className="ttg-button outlined">
+      <button
+        type="button"
+        className="ttg-button outlined"
+        aria-expanded={layersOpen}
+        onClick={onLayers}
+      >
         <Icon name="layers" />
         Layers
-      </Stub>
+        {layerCount > 0 && <span className="count">{layerCount}</span>}
+      </button>
       <Stub label="More">
         <Icon name="more" />
       </Stub>
