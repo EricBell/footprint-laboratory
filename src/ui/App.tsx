@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useSessionStore } from '../state';
+import { ChartView } from './ChartView';
 import { DebugPanel } from './DebugPanel';
 import { LoadingScreen } from './LoadingScreen';
 
@@ -15,6 +16,7 @@ export function App() {
 
   return (
     <main>
+      <ChartView />
       <DebugPanel />
       {(status === 'idle' || status === 'loading') && <LoadingScreen seed={seed} />}
     </main>

@@ -1,0 +1,35 @@
+import { formatPrice } from '../../engine';
+import { priceToY } from '../scales';
+import { theme } from '../theme';
+import type { Frame } from './frame';
+
+/** Price axis on the right, time axis below. Drawn last: they cover the plot's overflow. */
+export function drawAxes(f: Frame): void {
+  const { ctx, dpr } = f;
+  const line = Math.max(1, Math.floor(dpr));
+  ctx.fillStyle = theme.background;
+  ctx.fillRect(f.plotWidth, 0, f.width - f.plotWidth, f.height);
+  ctx.fillRect(0, f.plotHeight, f.width, f.height - f.plotHeight);
+  ctx.fillStyle = theme.axisLine;
+  ctx.fillRect(f.plotWidth, 0, line, f.plotHeight);
+  ctx.fillRect(0, f.plotHeight, f.width, line);
+
+  ctx.font = `${Math.round(12 * dpr)}px ${theme.font}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = theme.axisText;
+  for (const price of f.priceTicks) {
+    const y = Math.round(priceToY(f.scale, price));
+    ctx.fillText(formatPrice(price, f.data.tickSize), f.plotWidth + Math.round(10 * dpr), y);
+  }
+
+  ctx.textAlign = 'center';
+  const middle = Math.round((f.plotHeight + f.height) / 2);
+  for (const label of f.timeLabels) {
+    const x = Math.round(f.x(label.index));
+    // Leave out a label the left edge would cut off.
+    if (x < ctx.measureText(label.text).width / 2 || x > f.plotWidth) continue;
+    ctx.fillStyle = label.day ? theme.axisTextStrong : theme.axisText;
+    ctx.fillText(label.text, x, middle);
+  }
+}
