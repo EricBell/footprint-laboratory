@@ -5,6 +5,7 @@ import { runnerImport } from 'vite';
 const seed = Number(process.argv[2] ?? 1);
 const symbol = process.argv[3] ?? 'SPY';
 const { module: engine } = await runnerImport('/src/engine/index.ts');
+const { module: analytics } = await runnerImport('/src/analytics/index.ts');
 
 const config = engine.getSymbolConfig(symbol);
 const today = new Date().toISOString().slice(0, 10);
@@ -55,3 +56,22 @@ for (const day of days) {
     ].join(' '),
   );
 }
+
+// The first bars of the session day, to check the bar builder by hand.
+const mult = config.defaultTickMultiplier;
+const bars = new analytics.BarSeries(tape, 3, mult).buildClosed({ day: 0, sec: 3 * 180 - 1 });
+const strip = analytics.buildStrip(bars).slice(-3);
+bars.slice(-3).forEach((bar, i) => {
+  const cell = strip[i];
+  console.log(
+    `\n${engine.secToClock(bar.startSec)} 3min x${mult}  ` +
+      `O ${price(bar.open)}  H ${price(bar.high)}  L ${price(bar.low)}  C ${price(bar.close)}`,
+  );
+  for (const row of [...bar.rows].reverse()) {
+    console.log(`  ${price(row.price)}  ${String(row.bidVol).padStart(7)} x ${row.askVol}`);
+  }
+  console.log(
+    `  Vol ${cell.volume}  Δ ${cell.delta}  Δ% ${(cell.deltaRatio * 100).toFixed(1)}  ` +
+      `CVD ${cell.cvd}  Max ${cell.max}  Min ${cell.min}`,
+  );
+});
