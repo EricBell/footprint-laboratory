@@ -10,17 +10,19 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 
 | Done and merged | Issue |
 |---|---|
-| Chunks 01–10: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28 |
+| Chunks 01–11: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32 |
 | Vertical drag and price-axis stretching | #15 |
 | Drag the time axis to scale it | #19 |
 | Generator: less balanced bid/ask split | #17 |
 | Generator: realistic volume at candle extremes | #23 |
+| Auto-fit today's bars while they are on screen | #33 |
 
 - **In progress:** nothing.
-- **Next:** chunk 11, live playback UI (wires `playback/` into the chart; decide open question 7).
+- **Next:** chunk 12, Footprint Settings dialog and Layers panel (13–18 are also unblocked).
+- **Open issues outside the plan, not approved:** playback speed (#30), volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
-- **Known gaps:** at 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix). The info row and tags can cover the highest candles. The temporary debug panel stays until chunk 11.
+- **Known gaps:** at 1280×800, 5min candles can be too short for cell numbers at the default view (Auto multiplier, chunk 13, is the fix). The info row and tags can cover the highest candles.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 

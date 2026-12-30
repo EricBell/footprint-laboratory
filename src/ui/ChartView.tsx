@@ -1,25 +1,31 @@
 /** The TTG-style screen: the chrome around the canvas chart. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Timeframe } from '../analytics';
+import { BarCache, type Timeframe } from '../analytics';
 import { ChartEngine, chartData } from '../chart';
-import { clockToSec, formatPrice } from '../engine';
-import { useSessionStore } from '../state';
+import { RTH_LAST_SEC, RTH_SECONDS, formatPrice } from '../engine';
+import { usePlaybackStore, useSessionStore } from '../state';
 import { BottomBar, ChartButtons, IndicatorTags, InfoRow, TopBar } from './ttg';
-
-/** Until live playback (chunk 11): history plus day 0 up to the clock in Figure 1. */
-const REVEALED = { day: 0, sec: clockToSec('14:29:13') };
 
 export function ChartView() {
   const session = useSessionStore((s) => s.session);
+  const playback = usePlaybackStore((s) => s.state);
+  const sec = usePlaybackStore((s) => s.sec);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ChartEngine | null>(null);
   const [timeframe, setTimeframe] = useState<Timeframe>(3);
   const [hovered, setHovered] = useState<number | null>(null);
   const [autoFit, setAutoFit] = useState(true);
+  const cache = useMemo(() => (session ? new BarCache(session.tape) : null), [session]);
+  const playing = playback === 'running' || playback === 'paused';
   const data = useMemo(
-    () => (session ? chartData(session, timeframe, REVEALED) : null),
-    [session, timeframe],
+    () =>
+      session && cache
+        ? chartData(session, timeframe, { day: 0, sec }, { cache, countdown: playing })
+        : null,
+    [session, cache, timeframe, sec, playing],
   );
+  /** What the chart last showed: a new session or timeframe resets the view. */
+  const shown = useRef<{ cache: BarCache; timeframe: Timeframe } | null>(null);
 
   useEffect(() => {
     const chart = new ChartEngine(canvas.current as HTMLCanvasElement, {
@@ -27,17 +33,26 @@ export function ChartView() {
       onAutoFit: setAutoFit,
     });
     engine.current = chart;
-    return () => chart.destroy();
+    return () => {
+      chart.destroy();
+      shown.current = null;
+    };
   }, []);
 
   useEffect(() => {
-    if (data) engine.current?.setData(data);
-  }, [data]);
+    if (!data || !cache) return;
+    const last = shown.current;
+    const reset = last?.cache !== cache || last.timeframe !== data.timeframe;
+    shown.current = { cache, timeframe: data.timeframe };
+    engine.current?.setData(data, reset);
+  }, [data, cache]);
 
   const chart = useCallback(() => engine.current, []);
   const bar = data?.bars[hovered ?? -1] ?? data?.bars.at(-1);
   const last = data?.bars.at(-1)?.close;
   const previousClose = session?.days.at(-2)?.close;
+  // 09:30:00 before the start; 16:00:00 once the last second has played out.
+  const clockSec = playback === 'ended' && sec === RTH_LAST_SEC ? RTH_SECONDS : Math.max(0, sec);
 
   return (
     <div className="screen">
@@ -47,6 +62,7 @@ export function ChartView() {
         rising={(last ?? 0) >= (previousClose ?? 0)}
         timeframe={timeframe}
         onTimeframe={setTimeframe}
+        playback={playback}
       />
       <div className="chart-area">
         <canvas ref={canvas} className="chart" aria-label="Price chart" />
@@ -56,7 +72,7 @@ export function ChartView() {
         </div>
         <ChartButtons chart={chart} autoFit={autoFit} />
       </div>
-      <BottomBar sec={REVEALED.sec} chart={chart} autoFit={autoFit} />
+      <BottomBar sec={clockSec} chart={chart} autoFit={autoFit} />
     </div>
   );
 }

@@ -21,6 +21,8 @@ export interface Subscriber {
   onSecond?: (sec: number) => void;
   /** Called once after a batch of new seconds, with the last one. For drills and redraws. */
   onTick?: (sec: number) => void;
+  /** Called when playback starts, pauses, resumes or ends. */
+  onState?: (state: PlaybackState) => void;
 }
 
 export type PlaybackState = 'idle' | 'running' | 'paused' | 'ended';
@@ -86,8 +88,8 @@ export class PlaybackController {
   /** Starts the clock and delivers the first second at once. */
   start(): void {
     if (this.current !== 'idle') return;
-    this.current = 'running';
     this.clock.start();
+    this.setState('running');
     this.visibility?.addEventListener('visibilitychange', this.onVisibilityChange);
     this.sync();
   }
@@ -96,15 +98,15 @@ export class PlaybackController {
   pause(): void {
     this.sync();
     if (this.current !== 'running') return;
-    this.current = 'paused';
     this.clock.pause();
     this.cancelTimer();
+    this.setState('paused');
   }
 
   resume(): void {
     if (this.current !== 'paused') return;
-    this.current = 'running';
     this.clock.resume();
+    this.setState('running');
     this.sync();
   }
 
@@ -162,9 +164,15 @@ export class PlaybackController {
   }
 
   private end(): void {
-    this.current = 'ended';
+    if (this.current === 'ended') return;
     this.cancelTimer();
     this.visibility?.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.setState('ended');
+  }
+
+  private setState(state: PlaybackState): void {
+    this.current = state;
+    this.each((s) => s.onState?.(state));
   }
 
   private readonly onVisibilityChange = (): void => this.sync();

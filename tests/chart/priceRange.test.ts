@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_SPAN_TICKS,
   MIN_SPAN_TICKS,
+  MIN_TODAY_SPAN_TICKS,
+  autoFitRange,
   fitRange,
   shiftRange,
   stretchRange,
@@ -21,6 +23,25 @@ describe('price range', () => {
     expect(fitRange(bars, 0, 2)).toEqual({ low: 90, high: 150 });
     expect(fitRange(bars, 1, 1)).toBeNull();
     expect(fitRange([{ low: 5, high: 5 }], 0, 1)).toEqual({ low: 5, high: 6 });
+  });
+
+  it("fits today's bars alone while any are on screen", () => {
+    const days = [
+      { day: -1, low: 10, high: 20 },
+      { day: 0, low: 200, high: 250 },
+      { day: 0, low: 240, high: 290 },
+    ];
+    expect(autoFitRange(days, 0, 3)).toEqual({ low: 200, high: 290 });
+    expect(autoFitRange(days, 0, 1)).toEqual({ low: 10, high: 20 });
+    expect(autoFitRange(days, 1, 1)).toBeNull();
+  });
+
+  it('does not blow up a young day with a tiny range', () => {
+    const range = autoFitRange([{ day: 0, low: 100, high: 102 }], 0, 1);
+    expect(range).toEqual({
+      low: 101 - MIN_TODAY_SPAN_TICKS / 2,
+      high: 101 + MIN_TODAY_SPAN_TICKS / 2,
+    });
   });
 
   it('stretches around the middle price', () => {

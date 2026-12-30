@@ -181,4 +181,17 @@ describe('PlaybackController', () => {
     run(2100);
     expect(seconds).toEqual(range(0, 3));
   });
+
+  it('reports each state change once', () => {
+    const { controller, jump, showTab } = rig({ startSec: RTH_LAST_SEC - 5 });
+    const states: string[] = [];
+    controller.subscribe('view', { onState: (state) => states.push(state) });
+    controller.start();
+    controller.pause();
+    controller.resume();
+    jump(60_000);
+    showTab();
+    controller.stop();
+    expect(states).toEqual(['running', 'paused', 'running', 'ended']);
+  });
 });

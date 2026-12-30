@@ -1,6 +1,6 @@
 /** What the chart draws: the bars revealed so far and how to label them. */
 import {
-  BarSeries,
+  BarCache,
   TICK_MULTIPLIERS,
   buildStrip,
   type Bar,
@@ -9,7 +9,8 @@ import {
   type TickMultiplier,
   type Timeframe,
 } from '../analytics';
-import { getSymbolConfig, type SessionData } from '../engine';
+import { RTH_LAST_SEC, getSymbolConfig, type SessionData } from '../engine';
+import { formatCountdown } from './format';
 
 export interface ChartData {
   /** Oldest first; the forming bar, if any, is last. */
@@ -23,18 +24,31 @@ export interface ChartData {
   tickSize: number;
   /** Day index → date. */
   dates: Map<number, string>;
+  /** Time left in the forming bar, as mm:ss; null when nothing is playing. */
+  countdown: string | null;
+}
+
+export interface ChartDataOptions {
+  /** Keeps closed bars between calls; pass the same one for the same session. */
+  cache?: BarCache;
+  /** Show the time left in the current bar. */
+  countdown?: boolean;
 }
 
 export function chartData(
   session: SessionData,
   timeframe: Timeframe,
   revealed: Revealed,
+  { cache = new BarCache(session.tape), countdown = false }: ChartDataOptions = {},
 ): ChartData {
+  // A negative second means nothing of that day is revealed yet: history only.
+  const started = revealed.sec >= 0;
+  const upTo = started ? revealed : { day: revealed.day - 1, sec: RTH_LAST_SEC };
   const config = getSymbolConfig(session.symbol);
   const mult = TICK_MULTIPLIERS.find((m) => m === config.defaultTickMultiplier) ?? 1;
-  const series = new BarSeries(session.tape, timeframe, mult);
-  const bars = series.buildClosed(revealed);
-  const forming = series.updateForming(revealed.sec, revealed.day);
+  const series = cache.get(timeframe, mult);
+  const bars = series.buildClosed(upTo);
+  const forming = started ? series.updateForming(revealed.sec, revealed.day) : null;
   const last = bars.at(-1);
   // At a bar's last second it is already among the closed ones.
   if (forming && !(last?.day === forming.day && last.startSec === forming.startSec)) {
@@ -49,5 +63,6 @@ export function chartData(
     tickMult: mult,
     tickSize: config.tickSize,
     dates: new Map(session.days.map((d) => [d.dayIndex, d.date])),
+    countdown: countdown && started ? formatCountdown(timeframe * 60, revealed.sec) : null,
   };
 }

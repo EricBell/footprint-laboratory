@@ -30,7 +30,8 @@ export function clampViewport(v: Viewport, barCount: number, plotWidth: number):
   const barWidth = Math.min(MAX_BAR_WIDTH, Math.max(MIN_BAR_WIDTH, v.barWidth));
   const keep = Math.min(KEEP_VISIBLE, barCount);
   const min = keep;
-  const max = Math.max(min, barCount - keep + plotWidth / barWidth);
+  // The newest-bar view is always allowed, even when only a few bars fit.
+  const max = Math.max(barCount - keep + plotWidth / barWidth, barCount + RIGHT_MARGIN);
   return { barWidth, right: Math.min(max, Math.max(min, v.right)) };
 }
 
@@ -77,6 +78,16 @@ export function barAt(v: Viewport, x: number, barCount: number, plotWidth: numbe
 /** Back to the newest bars, keeping the bar width. */
 export function toNewest(v: Viewport, barCount: number): Viewport {
   return { ...v, right: initialViewport(barCount).right };
+}
+
+/** While following: brings the newest bar back if the view has cut it off. */
+export function keepNewest(v: Viewport, barCount: number): Viewport {
+  return v.right < barCount ? toNewest(v, barCount) : v;
+}
+
+/** While following: moves the view along as bars are added or a run restarts. */
+export function followNewest(v: Viewport, oldCount: number, newCount: number): Viewport {
+  return keepNewest({ ...v, right: v.right + newCount - oldCount }, newCount);
 }
 
 /** Bars at least partly on screen, as `[from, to)`. */

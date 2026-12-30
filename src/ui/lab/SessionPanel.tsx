@@ -1,0 +1,105 @@
+/** Lab controls, kept apart from the TTG-style replica (HANDOFF §9). */
+import { useState, type FormEvent } from 'react';
+import { MAX_SEED, isValidSeed } from '../../engine';
+import { usePlaybackStore, useSessionStore } from '../../state';
+
+/** "New" picks from a range that is easy to write down. */
+const randomSeed = () => 1 + Math.floor(Math.random() * 999_999);
+
+export function SessionPanel() {
+  const { status, seed, error, load } = useSessionStore();
+  const { state, start, pause, resume, stop } = usePlaybackStore();
+  const [open, setOpen] = useState(true);
+  const [input, setInput] = useState(String(seed));
+  const [inputError, setInputError] = useState<string | null>(null);
+
+  // The box follows the loaded number, e.g. after "New".
+  const [shownSeed, setShownSeed] = useState(seed);
+  if (seed !== shownSeed) {
+    setShownSeed(seed);
+    setInput(String(seed));
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = /^\d+$/.test(input.trim()) ? Number(input) : NaN;
+    if (!isValidSeed(value)) {
+      setInputError(`Enter a whole number from 0 to ${MAX_SEED}.`);
+      return;
+    }
+    setInputError(null);
+    void load(value);
+  }
+
+  const loading = status === 'loading';
+  const active = state === 'running' || state === 'paused';
+
+  if (!open) {
+    return (
+      <aside className="lab collapsed">
+        <button type="button" aria-label="Show session panel" onClick={() => setOpen(true)}>
+          ‹
+        </button>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="lab">
+      <div className="lab-header">
+        <h1>Lab · Session</h1>
+        <button type="button" aria-label="Hide session panel" onClick={() => setOpen(false)}>
+          ›
+        </button>
+      </div>
+      <form onSubmit={submit}>
+        <label>
+          Session number
+          <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} />
+        </label>
+      </form>
+      <div className="lab-row">
+        <button type="button" onClick={(e) => submit(e)} disabled={loading}>
+          Load
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setInputError(null);
+            void load(randomSeed());
+          }}
+          disabled={loading}
+        >
+          New
+        </button>
+      </div>
+      <div className="lab-row">
+        {state === 'running' && (
+          <button type="button" onClick={pause}>
+            Pause
+          </button>
+        )}
+        {state === 'paused' && (
+          <button type="button" onClick={resume}>
+            Resume
+          </button>
+        )}
+        {!active && (
+          <button type="button" onClick={start} disabled={status !== 'ready'}>
+            Start
+          </button>
+        )}
+        <button type="button" onClick={stop} disabled={!active}>
+          Stop
+        </button>
+      </div>
+      <label>
+        Speed
+        <select value="1" onChange={() => {}}>
+          <option value="1">1min (real time)</option>
+        </select>
+      </label>
+      {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
+    </aside>
+  );
+}

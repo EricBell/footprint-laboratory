@@ -1,5 +1,13 @@
 import { TIMEFRAMES, type Timeframe } from '../../analytics';
+import type { PlaybackState } from '../../playback';
 import { Icon, Stub } from './Controls';
+
+const BADGE: Record<PlaybackState, string> = {
+  idle: 'READY',
+  running: 'LIVE',
+  paused: 'PAUSED',
+  ended: 'ENDED',
+};
 
 export function TopBar({
   symbol,
@@ -7,6 +15,7 @@ export function TopBar({
   rising,
   timeframe,
   onTimeframe,
+  playback,
 }: {
   symbol: string;
   price: string;
@@ -14,6 +23,7 @@ export function TopBar({
   rising: boolean;
   timeframe: Timeframe;
   onTimeframe: (timeframe: Timeframe) => void;
+  playback: PlaybackState;
 }) {
   return (
     <header className="ttg-bar ttg-top">
@@ -44,7 +54,7 @@ export function TopBar({
         <Icon name="layers" />
         Footprint
       </Stub>
-      <span className="live-badge">● LIVE</span>
+      <span className={`live-badge ${playback}`}>● {BADGE[playback]}</span>
       <span className="spacer" />
       <Stub className="ttg-button outlined">
         <Icon name="layers" />

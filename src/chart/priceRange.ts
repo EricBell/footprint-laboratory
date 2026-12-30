@@ -11,6 +11,11 @@ export interface PriceRange {
 
 export const MIN_SPAN_TICKS = 5;
 export const MAX_SPAN_TICKS = 100_000;
+/**
+ * The least auto-fit shows when fitting today alone, so that the first seconds
+ * of the day aren't blown up to fill the plot.
+ */
+export const MIN_TODAY_SPAN_TICKS = 40;
 /** Dragging an axis this many pixels changes its scale by a factor of e. */
 export const STRETCH_PIXELS = 200;
 
@@ -29,6 +34,25 @@ export function fitRange(
     high = Math.max(high, bar.high);
   }
   return low > high ? null : { low, high: Math.max(high, low + 1) };
+}
+
+/**
+ * Auto-fit for the chart: while any of today's bars (day 0) are among `[from,
+ * to)`, only they are fitted, so a gap from the previous day doesn't squeeze
+ * them. Earlier days may then run off the plot.
+ */
+export function autoFitRange(
+  bars: readonly { day: number; low: number; high: number }[],
+  from: number,
+  to: number,
+): PriceRange | null {
+  let today = from;
+  while (today < to && bars[today]?.day !== 0) today++;
+  if (today >= to) return fitRange(bars, from, to);
+  const range = fitRange(bars, today, to);
+  if (!range || range.high - range.low >= MIN_TODAY_SPAN_TICKS) return range;
+  const middle = (range.low + range.high) / 2;
+  return { low: middle - MIN_TODAY_SPAN_TICKS / 2, high: middle + MIN_TODAY_SPAN_TICKS / 2 };
 }
 
 /**
