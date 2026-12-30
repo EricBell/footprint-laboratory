@@ -50,7 +50,13 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
           Math.round(priceRng.normal() * dailyMoveTicks(config, previousClose) * GAP_SHARE);
     const path = pricePath(config, open, priceRng);
     builder.startDay(dayIndex);
-    addDayFlow(builder, config, path, substream(seed, `flow/day${dayIndex}`));
+    addDayFlow(
+      builder,
+      config,
+      path,
+      substream(seed, `flow/day${dayIndex}`),
+      substream(seed, `pressure/day${dayIndex}`),
+    );
     const close = path[RTH_SECONDS - 1] as Tick;
     days.push({ dayIndex, date, open, close });
     previousClose = close;
