@@ -25,7 +25,8 @@ export function drawAxes(f: Frame): void {
     const y = Math.round(priceToY(f.scale, price));
     if (y < 7 * dpr) continue; // the top edge would cut it off
     // Nor one that would peek out from behind the last-price tag.
-    if (lastY !== null && Math.abs(y - lastY) < 16 * dpr) continue;
+    const below = f.data.countdown ? 34 * dpr : 16 * dpr;
+    if (lastY !== null && y - lastY > -16 * dpr && y - lastY < below) continue;
     ctx.fillText(formatPrice(price, f.data.tickSize), f.plotWidth + Math.round(10 * dpr), y);
   }
 
@@ -67,4 +68,10 @@ function drawLastPrice(f: Frame): void {
   ctx.font = `bold ${12 * dpr}px ${theme.font}`;
   ctx.fillText(formatPrice(bar.close, data.tickSize), f.plotWidth + 10 * dpr, y);
   ctx.font = `${12 * dpr}px ${theme.font}`;
+  if (data.countdown) {
+    ctx.fillStyle = color;
+    ctx.fillRect(f.plotWidth + 2 * dpr, y + 11 * dpr, f.width - f.plotWidth - 4 * dpr, 17 * dpr);
+    ctx.fillStyle = theme.background;
+    ctx.fillText(data.countdown, f.plotWidth + 10 * dpr, y + 20 * dpr);
+  }
 }

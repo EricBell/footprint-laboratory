@@ -26,10 +26,13 @@ body,
 }
 
 main {
+  display: flex;
   height: 100%;
 }
 
 .screen {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -146,6 +149,17 @@ main {
   border-radius: 5px;
 }
 
+.live-badge.paused {
+  color: #e0b04a;
+  background: #2a2210;
+}
+
+.live-badge.idle,
+.live-badge.ended {
+  color: #a1a1aa;
+  background: #1c1c22;
+}
+
 .rth {
   background: #1c1c22;
 }
@@ -252,68 +266,81 @@ main {
   touch-action: none;
 }
 
-main {
-  height: 100%;
-}
-
-.debug {
-  position: fixed;
-  bottom: 9.5rem;
-  left: 0.5rem;
+.lab {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 13rem;
   padding: 0.6rem 0.75rem;
-  font-size: 0.75rem;
-  background: rgb(22 27 34 / 88%);
-  border: 1px solid #2a2e39;
-  border-radius: 6px;
+  overflow-y: auto;
+  font-size: 0.8125rem;
+  background: #11141a;
+  border-left: 1px solid #2a2e39;
 }
 
-.debug h1 {
+.lab.collapsed {
+  width: 2rem;
+  padding: 0.6rem 0.25rem;
+}
+
+.lab-header,
+.lab-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lab-header {
+  justify-content: space-between;
+}
+
+.lab h1 {
   margin: 0;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
 }
 
-.error {
-  color: #ef5350;
-  white-space: pre-wrap;
-}
-
-.debug form {
+.lab label {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0.5rem 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--muted);
 }
 
-.debug input {
-  width: 5rem;
-}
-
-.debug input,
-.debug button {
-  padding: 0.2rem 0.4rem;
+.lab input,
+.lab button,
+.lab select {
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
   font: inherit;
-  color: inherit;
+  color: var(--fg);
   background: #161b22;
   border: 1px solid #2a2e39;
   border-radius: 4px;
 }
 
-.debug dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.15rem 1rem;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.lab button {
+  flex: 1;
+  cursor: pointer;
 }
 
-.debug dt {
+.lab .lab-header button {
+  flex: none;
+}
+
+.lab button:disabled {
   color: var(--muted);
+  cursor: default;
 }
 
-.debug dd {
-  margin: 0;
+.lab input {
+  width: 100%;
+}
+
+.error {
+  color: #ef5350;
+  white-space: pre-wrap;
 }
 
 .loading {

@@ -21,6 +21,8 @@ import { theme } from './theme';
 import {
   barAt,
   clampViewport,
+  followNewest,
+  keepNewest,
   toNewest,
   indexToX,
   initialViewport,
@@ -44,6 +46,8 @@ const WHEEL_LINE_PX = 16;
 /** A button press zooms by this factor, or scrolls this share of the plot. */
 const ZOOM_STEP = 1.25;
 const SCROLL_SHARE = 0.2;
+/** A plot drag this far sideways stops following the newest bar. */
+const FOLLOW_BREAK_PX = 4;
 
 /** What the chrome around the chart needs to hear about. */
 export interface ChartEvents {
@@ -68,7 +72,11 @@ export class ChartEngine {
   private frameRequest = 0;
   /** Null while auto-fit is on. */
   private manualRange: PriceRange | null = null;
-  private drag: { target: DragTarget; x: number; y: number } | null = null;
+  private drag: { target: DragTarget; x: number; y: number; sideways: number } | null = null;
+  /** True while the view moves along with the newest bar (the Live button). */
+  private follow = true;
+  /** Where the pointer is over the canvas, so hover follows bars that move under it. */
+  private pointerX: number | null = null;
   private readonly observer: ResizeObserver;
   private readonly listeners = new AbortController();
 
@@ -94,7 +102,7 @@ export class ChartEngine {
     canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false, signal });
     canvas.addEventListener('pointerdown', (e) => this.onPointerDown(e), { signal });
     canvas.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal });
-    canvas.addEventListener('pointerleave', () => this.hover(null), { signal });
+    canvas.addEventListener('pointerleave', () => this.onPointerLeave(), { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       canvas.addEventListener(type, () => this.endDrag(), { signal });
     }
@@ -103,14 +111,21 @@ export class ChartEngine {
 
   /**
    * New bars. `reset` goes back to the newest ones with auto-fit on, as for a
-   * new session.
+   * new session. Without it the view follows the newest bar unless the user has
+   * panned away.
    */
   setData(data: ChartData, reset = true): void {
+    const oldCount = this.data?.bars.length ?? 0;
     this.data = data;
     if (reset) {
+      this.follow = true;
       this.view = initialViewport(data.bars.length);
       this.setManualRange(null);
       this.hover(null);
+    } else {
+      if (this.follow) this.view = followNewest(this.view, oldCount, data.bars.length);
+      this.view = clampViewport(this.view, data.bars.length, this.plotWidth);
+      this.hoverAtPointer();
     }
     this.requestRender();
   }
@@ -125,6 +140,7 @@ export class ChartEngine {
 
   /** -1 shows earlier bars, 1 later ones. */
   scroll(direction: -1 | 1): void {
+    this.follow = false;
     this.update(pan(this.view, -direction * this.plotWidth * SCROLL_SHARE));
   }
 
@@ -135,6 +151,7 @@ export class ChartEngine {
 
   /** Back to the newest bars. */
   goLive(): void {
+    this.follow = true;
     if (this.data) this.update(toNewest(this.view, this.data.bars.length));
   }
 
@@ -152,7 +169,22 @@ export class ChartEngine {
   }
 
   private zoom(factor: number): void {
-    this.update(zoomAt(this.view, factor, this.plotWidth / 2, this.plotWidth));
+    this.rescale(zoomAt(this.view, factor, this.plotWidth / 2, this.plotWidth));
+  }
+
+  /** A change of bar width: while following, the newest bar stays on screen. */
+  private rescale(view: Viewport): void {
+    this.update(this.follow && this.data ? keepNewest(view, this.data.bars.length) : view);
+  }
+
+  private hoverAtPointer(): void {
+    if (this.pointerX === null || !this.data) return;
+    this.hover(barAt(this.view, this.pointerX, this.data.bars.length, this.plotWidth));
+  }
+
+  private onPointerLeave(): void {
+    this.pointerX = null;
+    this.hover(null);
   }
 
   private setManualRange(range: PriceRange | null): void {
@@ -192,12 +224,13 @@ export class ChartEngine {
     e.preventDefault();
     const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      this.follow = false;
       this.update(pan(this.view, -e.deltaX * unit));
       return;
     }
     const x = Math.min(e.offsetX, this.plotWidth);
     const factor = Math.exp(-e.deltaY * unit * WHEEL_ZOOM_SPEED);
-    this.update(zoomAt(this.view, factor, x, this.plotWidth));
+    this.rescale(zoomAt(this.view, factor, x, this.plotWidth));
   }
 
   /** Height of the price plot, above the strip and the time axis. */
@@ -226,16 +259,15 @@ export class ChartEngine {
   private onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     const target = this.targetAt(e);
-    this.drag = { target, x: e.clientX, y: e.clientY };
+    this.drag = { target, x: e.clientX, y: e.clientY, sideways: 0 };
     this.canvas.setPointerCapture(e.pointerId);
     this.canvas.style.cursor = target === 'plot' ? 'grabbing' : HOVER_CURSOR[target];
   }
 
   private onPointerMove(e: PointerEvent): void {
     const { drag } = this;
-    if (this.data) {
-      this.hover(barAt(this.view, e.offsetX, this.data.bars.length, this.plotWidth));
-    }
+    this.pointerX = e.offsetX;
+    this.hoverAtPointer();
     if (!drag) {
       this.canvas.style.cursor = HOVER_CURSOR[this.targetAt(e)];
       return;
@@ -245,7 +277,7 @@ export class ChartEngine {
     drag.x = e.clientX;
     drag.y = e.clientY;
     if (drag.target === 'timeAxis') {
-      this.update(stretchTime(this.view, dx, this.plotWidth));
+      this.rescale(stretchTime(this.view, dx, this.plotWidth));
       return;
     }
     if (drag.target === 'priceAxis') {
@@ -261,12 +293,16 @@ export class ChartEngine {
       const height = this.plotCssHeight * (1 - TOP_PADDING - BOTTOM_PADDING);
       this.manualRange = shiftRange(this.manualRange, dy, height);
     }
-    this.update(pan(this.view, dx));
+    drag.sideways += dx;
+    if (Math.abs(drag.sideways) > FOLLOW_BREAK_PX) this.follow = false;
+    // Until then, a mostly vertical drag doesn't move the bars.
+    if (this.follow) this.requestRender();
+    else this.update(pan(this.view, dx));
   }
 
   private onDoubleClick(e: MouseEvent): void {
     const target = this.targetAt(e);
-    if (target === 'timeAxis') this.update(resetBarWidth(this.view, this.plotWidth));
+    if (target === 'timeAxis') this.rescale(resetBarWidth(this.view, this.plotWidth));
     if (target === 'priceAxis') this.setAutoFit(true);
   }
 

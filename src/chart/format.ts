@@ -16,3 +16,10 @@ export function formatDelta(shares: number): string {
   if (n === 0) return '0';
   return `${n > 0 ? '+' : ''}${formatVolume(n)}`;
 }
+
+/** Time left in a bar of `barSeconds` at session second `sec`, as mm:ss (HANDOFF §7). */
+export function formatCountdown(barSeconds: number, sec: number): string {
+  const left = barSeconds - (sec % barSeconds);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+}
