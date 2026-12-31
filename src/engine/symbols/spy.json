@@ -13,6 +13,6 @@
   "institutional": { "clipSizes": [500, 600], "ordersPerCluster": [4, 20] },
   "iceberg": { "clipSize": 2000, "ordersRange": [15, 60] },
   "levelHitTolerance": 2,
-  "reversalTicks": 10,
+  "reversalTicks": 20,
   "defaultTickMultiplier": 2
 }
