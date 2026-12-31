@@ -16,10 +16,11 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Generator: less balanced bid/ask split | #17 |
 | Generator: realistic volume at candle extremes | #23 |
 | Auto-fit today's bars while they are on screen | #33 |
+| Playback speed, 0.5× to 30× | #30 |
 
 - **In progress:** nothing.
 - **Next:** chunk 15 (support and resistance) or 16 (market events).
-- **Open issues outside the plan, not approved:** playback speed (#30), volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
+- **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
@@ -333,7 +334,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 
 ## 7. Playback and time (R10, R12)
 
-- **SessionClock:** `marketSec = startSec + (now − wallStart − pausedMs) × speed / 1000`, with `speed ∈ {1}` for now. The speed control lists only "1min (real time)", and new values can be added later without changes elsewhere.
+- **SessionClock:** `marketSec = baseSec + (now − wallStart − pausedMs) × speed / 1000`, with `speed ∈ {0.5, 1, 2, 5, 10, 30}`. A speed change moves the reference point, so market time doesn't jump. The controller wakes at most about 10 times a second, so high speeds deliver several seconds per redraw. A page reload goes back to 1×.
 - **PlaybackController:** a 1 Hz loop (plus a re-sync on `visibilitychange`). Each tick:
   1. Compute `T = floor(marketSec)`.
   2. For each second in `(lastT, T]`, in order: push it into the bar builders and run the FillEngine on it.

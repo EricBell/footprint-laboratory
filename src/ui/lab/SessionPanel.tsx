@@ -1,6 +1,7 @@
 /** Lab controls, kept apart from the TTG-style replica (HANDOFF §9). */
 import { useState, type FormEvent } from 'react';
 import { MAX_SEED, isValidSeed } from '../../engine';
+import { SPEEDS, type Speed } from '../../playback';
 import { usePlaybackStore, useSessionStore } from '../../state';
 
 /** "New" picks from a range that is easy to write down. */
@@ -8,7 +9,7 @@ const randomSeed = () => 1 + Math.floor(Math.random() * 999_999);
 
 export function SessionPanel() {
   const { status, seed, error, load } = useSessionStore();
-  const { state, start, pause, resume, stop } = usePlaybackStore();
+  const { state, speed, setSpeed, start, pause, resume, stop } = usePlaybackStore();
   const [open, setOpen] = useState(true);
   const [input, setInput] = useState(String(seed));
   const [inputError, setInputError] = useState<string | null>(null);
@@ -95,8 +96,12 @@ export function SessionPanel() {
       </div>
       <label>
         Speed
-        <select value="1" onChange={() => {}}>
-          <option value="1">1min (real time)</option>
+        <select value={speed} onChange={(e) => setSpeed(Number(e.target.value) as Speed)}>
+          {SPEEDS.map((value) => (
+            <option key={value} value={value}>
+              {value === 1 ? '1× (real time)' : `${value}×`}
+            </option>
+          ))}
         </select>
       </label>
       {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
