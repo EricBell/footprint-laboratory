@@ -7,11 +7,11 @@ import {
 } from '../../src/analytics';
 import { RTH_SECONDS, generateSession, getSymbolConfig } from '../../src/engine';
 
-// Bid/ask balance of 3min ×2 candles, all days of 20 seeds (issue #17).
+// Bid/ask balance of 3min ×2 candles, all days of 50 seeds (issue #17, chunk 16).
 describe('aggressor split', () => {
   const spy = getSymbolConfig('SPY');
   const bars: Bar[] = [];
-  for (let seed = 1; seed <= 20; seed++) {
+  for (let seed = 1; seed <= 50; seed++) {
     const { tape } = generateSession(seed, spy, '2026-12-29');
     bars.push(...new BarSeries(tape, 3, 2).buildClosed({ day: 0, sec: RTH_SECONDS - 1 }));
   }
@@ -52,10 +52,24 @@ describe('aggressor split', () => {
     expect(share(unfinished, extremes)).toBeLessThan(0.95);
   });
 
-  // 5,385,490,771 shares is what generator 0.2.0 made for these 20 seeds.
-  it('keeps total volume within 2% of generator 0.2.0', () => {
+  // 13,486,981,164 shares is the whole tape of generator 0.3.0 for these seeds.
+  it('keeps daily volume within 10% of generator 0.3.0 (issue #46)', () => {
     const total = bars.reduce((sum, b) => sum + b.volume, 0);
-    expect(Math.abs(total / 5_385_490_771 - 1)).toBeLessThan(0.02);
+    expect(Math.abs(total / 13_486_981_164 - 1)).toBeLessThan(0.1);
+  });
+
+  // Figure 1 (HANDOFF §5.2): loose floors under what most candles show.
+  it('has 3min volume, range and rows like Figure 1 on most candles', () => {
+    const within = (of: (b: Bar) => number, lo: number, hi: number) =>
+      share(bars.filter((b) => of(b) >= lo && of(b) <= hi).length, bars.length);
+    expect(within((b) => b.volume, 85_000, 400_000)).toBeGreaterThan(0.65);
+    expect(within((b) => b.high - b.low, 10, 45)).toBeGreaterThan(0.9);
+    expect(within((b) => b.rows.length, 8, 25)).toBeGreaterThan(0.85);
+    const poc = (b: Bar) => {
+      const row = b.rows[footprintMarks(b, DEFAULT_FOOTPRINT_SETTINGS).poc] as Bar['rows'][number];
+      return (row.bidVol + row.askVol) / b.volume;
+    };
+    expect(within(poc, 0.1, 0.25)).toBeGreaterThan(0.65);
   });
 
   it('gives a 3x diagonal imbalance on 5-20% of rows', () => {

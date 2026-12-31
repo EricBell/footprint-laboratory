@@ -9,6 +9,9 @@
  * per second as its few visits can carry, and turning points get more. Without
  * this, the highs and lows of candles are tiny rows and EXH means nothing.
  *
+ * Where an event is scripted (chunk 16), its volume, bid/ask split and price
+ * limits replace all of that.
+ *
  * Only `+ - * /` and `Math.sqrt` are used on the numbers that reach the tape, so
  * every browser builds the same market (see rng.ts).
  */
@@ -17,6 +20,8 @@ import type { Rng } from '../rng';
 import type { SymbolConfig } from '../symbols/schema';
 import type { TapeBuilder } from '../tape';
 import { RTH_SECONDS, VOLUME_BUCKET_SECONDS, volumeBucket } from '../time';
+import type { Second } from './events';
+import type { DayPath } from './pricePath';
 
 /** Chance a second also trades one tick beyond its path, on each side. */
 const WICK_CHANCE = 0.35;
@@ -62,12 +67,10 @@ interface Nearby {
   weight: Float64Array;
 }
 
-function nearby(config: SymbolConfig, path: Int32Array): Nearby {
+function nearby(config: SymbolConfig, { price: path, scripted }: DayPath): Nearby {
   const high = new Int32Array(path.length);
   const low = new Int32Array(path.length);
   const weight = new Float64Array(path.length);
-  let plain = 0;
-  let weighted = 0;
   for (let s = 0; s < path.length; s++) {
     const price = path[s] as number;
     let top = price;
@@ -83,29 +86,56 @@ function nearby(config: SymbolConfig, path: Int32Array): Nearby {
     high[s] = top;
     low[s] = bottom;
     weight[s] = (price === top || price === bottom ? TURN_BOOST : 1) / visits;
-    const curve = config.intradayVolumeCurve[volumeBucket(s)] as number;
-    plain += curve;
-    weighted += curve * (weight[s] as number);
+  }
+
+  const curve = (s: number) => config.intradayVolumeCurve[volumeBucket(s)] as number;
+  let plain = 0;
+  let weighted = 0;
+  /** What the events take, so the rest of the day makes room for it. */
+  let taken = 0;
+  for (let s = 0; s < path.length;) {
+    plain += curve(s);
+    if (!scripted[s]) {
+      weighted += curve(s) * (weight[s] as number);
+      s++;
+      continue;
+    }
+    // One event: balance it across its prices, keeping the volume it asked for.
+    let end = s;
+    let asked = 0;
+    let balanced = 0;
+    for (; scripted[end]; end++) {
+      const volume = curve(end) * (scripted[end] as Second).volume;
+      asked += volume;
+      balanced += volume * (weight[end] as number);
+      if (end > s) plain += curve(end);
+    }
+    for (; s < end; s++) {
+      weight[s] = ((weight[s] as number) * (scripted[s] as Second).volume * asked) / balanced;
+    }
+    taken += asked;
   }
   // Keep the day's total volume where it was.
-  for (let s = 0; s < path.length; s++) weight[s] = ((weight[s] as number) * plain) / weighted;
+  const scale = (plain - taken) / weighted;
+  for (let s = 0; s < path.length; s++) if (!scripted[s]) weight[s] = (weight[s] as number) * scale;
   return { high, low, weight };
 }
 
 /**
- * Appends one day of flow along `path` to the builder's current day.
+ * Appends one day of flow along `day`'s path to the builder's current day.
  * `pressureRng` only moves shares between bid and ask, never changes volume.
  * `finishedRng` decides which turns trade on one side only.
  */
 export function addDayFlow(
   builder: TapeBuilder,
   config: SymbolConfig,
-  path: Int32Array,
+  day: DayPath,
   rng: Rng,
   pressureRng: Rng,
   finishedRng: Rng,
 ): void {
-  const near = nearby(config, path);
+  const path = day.price;
+  const near = nearby(config, day);
   // One decision per turning price, kept while the path stays around it.
   const turns = new Map<string, { sec: number; finished: boolean }>();
   const isFinished = (key: string, sec: number) => {
@@ -125,32 +155,51 @@ export function addDayFlow(
     if (sec % 60 === 0) activity = rng.range(...MINUTE_ACTIVITY);
     const price = path[sec] as Tick;
     const previous = sec > 0 ? (path[sec - 1] as Tick) : price;
-    // A wick never reaches past the nearby range: it would leave a tiny new extreme.
-    const top = near.high[sec] as number;
-    const bottom = near.low[sec] as number;
-    const down = rng.chance(WICK_CHANCE) ? 1 : 0;
-    const up = rng.chance(WICK_CHANCE) ? 1 : 0;
-    // (`previous` can lie just outside this window, so the path itself is kept.)
-    const low = Math.min(previous, price, Math.max(bottom, Math.min(previous, price) - down));
-    const high = Math.max(previous, price, Math.min(top, Math.max(previous, price) + up));
-    const finishedHigh = high === top && isFinished(`high ${top}`, sec);
-    const finishedLow = low === bottom && isFinished(`low ${bottom}`, sec);
+    const event = day.scripted[sec];
+    let low: number;
+    let high: number;
+    let finishedHigh = false;
+    let finishedLow = false;
+    if (event) {
+      low = Math.max(event.min, Math.min(previous, price));
+      high = Math.min(event.max, Math.max(previous, price));
+      // The event's own limits decide how far the wicks go.
+      if (rng.chance(WICK_CHANCE)) low = Math.max(event.min, low - 1);
+      if (rng.chance(WICK_CHANCE)) high = Math.min(event.max, high + 1);
+    } else {
+      // A wick never reaches past the nearby range: it would leave a tiny new extreme.
+      const top = near.high[sec] as number;
+      const bottom = near.low[sec] as number;
+      const down = rng.chance(WICK_CHANCE) ? 1 : 0;
+      const up = rng.chance(WICK_CHANCE) ? 1 : 0;
+      // (`previous` can lie just outside this window, so the path itself is kept.)
+      low = Math.min(previous, price, Math.max(bottom, Math.min(previous, price) - down));
+      high = Math.max(previous, price, Math.min(top, Math.max(previous, price) + up));
+      finishedHigh = high === top && isFinished(`high ${top}`, sec);
+      finishedLow = low === bottom && isFinished(`low ${bottom}`, sec);
+    }
 
     const weight = config.intradayVolumeCurve[volumeBucket(sec)] as number;
     const base = (config.avgDailyVolume * weight) / curveTotal / VOLUME_BUCKET_SECONDS;
-    const burst = rng.chance(BURST_CHANCE) ? rng.range(...BURST) : rng.range(...QUIET);
-    const volume = ((base * activity * burst) / NOISE_MEAN) * (near.weight[sec] as number);
+    // An event is steady: no bursts and no busy or quiet minutes.
+    const noise = event
+      ? rng.range(0.8, 1.2)
+      : (activity * (rng.chance(BURST_CHANCE) ? rng.range(...BURST) : rng.range(...QUIET))) /
+        NOISE_MEAN;
+    const volume = base * noise * (near.weight[sec] as number);
 
     trend += (price - previous - trend) / TREND_SECONDS;
     pressure =
       PRESSURE_DECAY * pressure +
       Math.sqrt(1 - PRESSURE_DECAY ** 2) * PRESSURE_SD * pressureRng.normal();
-    const askShare =
-      0.5 +
-      Math.sign(price - previous) * DIRECTION_BIAS +
-      TREND_BIAS * softSign(trend / TREND_SCALE) +
-      pressure +
-      rng.range(-SECOND_NOISE, SECOND_NOISE);
+    const askShare = event
+      ? event.ask
+      : 0.5 +
+        Math.sign(price - previous) * DIRECTION_BIAS +
+        TREND_BIAS * softSign(trend / TREND_SCALE) +
+        pressure +
+        rng.range(-SECOND_NOISE, SECOND_NOISE);
+    const levelNoise = event ? LEVEL_NOISE / 3 : LEVEL_NOISE;
 
     // The level where the second ended gets double weight.
     const weights: number[] = [];
@@ -160,8 +209,9 @@ export function addDayFlow(
     const levels = [];
     for (let p = low; p <= high; p++) {
       let shares = Math.floor((volume * (weights[p - low] as number)) / weightTotal);
+      if (event?.level?.price === p) shares = Math.floor(shares * event.level.factor);
       if (p === price) shares = Math.max(1, shares);
-      let share = clamp(askShare + rng.range(-LEVEL_NOISE, LEVEL_NOISE), 0, 1);
+      let share = clamp(askShare + rng.range(-levelNoise, levelNoise), 0, 1);
       // A finished auction: only sellers at the high, only buyers at the low.
       if (high > low && finishedHigh && p === high) share = 0;
       if (high > low && finishedLow && p === low) share = 1;
