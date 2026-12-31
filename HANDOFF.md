@@ -19,14 +19,19 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Playback speed, 0.5× to 30× | #30 |
 
 - **In progress:** nothing.
-- **Next:** chunk 17 (Level 3 orders). The ★ review of the chunk 15 levels is the user's to close.
+- **Next:** chunk 17 (Level 3 orders). No issue yet: open one and wait for approval. Its icebergs belong to the `iceberg_defense` events (`SessionData.events`, `price` is the defended level). `SessionData` has no `l3` yet.
+- **Waiting on the user's eye:** the chunk 15 ★ review (do the SUP/RES levels look like a trader's?) and the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen.
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
+- **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
+- **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
 - **Generator version:** 0.4.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
   - The info row and tags can cover the highest candles.
   - NL3 and marker layout are saved but show nothing until chunk 18.
+  - A few SUP/RES pairs sit $0.03–0.04 apart. The ORH and level labels can cover candles older than the newest one.
+  - Iceberg and exhaustion candles tag EXH on about 30% of highs and lows (about 17% elsewhere); the overall rate is in range.
 - **As built (chunks 10–12, where it adds to the sections below):**
   - `playback/`: `SessionClock` and `PlaybackController`; subscribers run in the stages bars → fills → drills → view. `state/playback.ts` owns the controller and resets on a session load.
   - Every session starts at 09:30. Before Start only the history days show. Badge: READY, LIVE, PAUSED, ENDED. No auto-pause when hidden.
@@ -40,10 +45,14 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH is faint and labeled `ORH forming` until 09:45.
   - The lines don't affect auto-fit. The ORH label moves left of the newest bar rather than cover it.
   - A removed tag leaves a `+ EMA` / `+ VWAP` chip. Indicator choices are saved; Reset to Defaults leaves them alone.
+- **As built (chunk 15):**
+  - `analytics/indicators/levels.ts`, on closed 1-minute bars whatever the chart's timeframe; recomputed when one closes. Turn size is `reversalTicks` (20), grouping `levelHitTolerance` (2), both in `spy.json`.
+  - 3 levels each side of the last price, always on. Where the price started isn't a turn, and nor is an extreme not yet confirmed.
 - **As built (chunk 16):**
   - `generator/dayPlan.ts` (regimes of 30–90 min, event schedule) and `generator/events/` (one script per event). A script sets each second's price, volume, bid/ask split and price limits.
   - 6–12 events a day including history days, at least 10 min apart, between 09:40 and 15:50. Only today's are `drillable`. Every event plays out; there are no failed versions.
   - Facts cover the signature (`startSec` to `revealSec`). `?debug` shades the spans.
+  - Event volume is balanced across the event's prices like the rest of the day's, and daily volume stays near the target. Changing any of this changes every market: bump `GENERATOR_VERSION` and the pinned hash in `tests/engine/session.test.ts`.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 
