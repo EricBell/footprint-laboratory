@@ -1,13 +1,14 @@
 /**
  * Playback controller (HANDOFF §7): reveals the session one second at a time.
  *
- * About once a second it reads the clock and hands every second in `(lastT, T]`
- * to its subscribers, in order and exactly once. After a gap (throttled tab,
+ * About once a market second it reads the clock and hands every second in
+ * `(lastT, T]` to its subscribers, in order and exactly once. At high speeds it
+ * wakes less often and hands over several at once. After a gap (throttled tab,
  * sleeping PC) the missed seconds are all delivered, so orders will trigger in
  * the right order.
  */
 import { RTH_LAST_SEC } from '../engine';
-import { SessionClock, type ClockOptions } from './clock';
+import { SessionClock, type ClockOptions, type Speed } from './clock';
 
 /**
  * Subscribers run stage by stage in this order, whatever order they subscribed
@@ -42,6 +43,8 @@ export interface ControllerOptions extends ClockOptions {
 
 /** Wake just after a second boundary, so an early timer doesn't skip a beat. */
 const TIMER_SLACK_MS = 5;
+/** At most about 10 wakes, and so redraws, a second. */
+const MIN_WAIT_MS = 95;
 
 export class PlaybackController {
   private readonly clock: SessionClock;
@@ -76,6 +79,17 @@ export class PlaybackController {
   /** The last second delivered; `startSec − 1` before the start. */
   get lastSec(): number {
     return this.last;
+  }
+
+  get speed(): Speed {
+    return this.clock.speed;
+  }
+
+  /** Delivers what has elapsed at the old speed, then carries on at the new one. */
+  setSpeed(speed: Speed): void {
+    this.sync();
+    this.clock.setSpeed(speed);
+    this.schedule();
   }
 
   /** Returns the function that unsubscribes. */
@@ -155,7 +169,8 @@ export class PlaybackController {
     if (this.current !== 'running') return;
     const sec = this.clock.marketSec();
     const ms = ((Math.floor(sec) + 1 - sec) * 1000) / this.clock.speed;
-    this.timer = this.setTimer(() => this.sync(), Math.ceil(ms) + TIMER_SLACK_MS);
+    const wait = Math.max(MIN_WAIT_MS, Math.ceil(ms)) + TIMER_SLACK_MS;
+    this.timer = this.setTimer(() => this.sync(), wait);
   }
 
   private cancelTimer(): void {

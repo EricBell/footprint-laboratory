@@ -56,6 +56,25 @@ describe('PlaybackController', () => {
     expect(seconds).toEqual(range(0, 10));
   });
 
+  it('delivers every second once across speed changes', () => {
+    const { controller, seconds, run } = rig();
+    let redraws = 0;
+    controller.subscribe('view', { onTick: () => redraws++ });
+    controller.start();
+    run(3000);
+    controller.setSpeed(30);
+    expect(seconds).toEqual(range(0, 3));
+    redraws = 0;
+    run(1000);
+    expect(redraws).toBeLessThanOrEqual(11);
+    expect(seconds.at(-1)).toBeGreaterThanOrEqual(30);
+    controller.setSpeed(0.5);
+    const at = seconds.length;
+    run(4100);
+    expect(seconds.length - at).toBeLessThanOrEqual(3);
+    expect(seconds).toEqual(range(0, seconds.length - 1));
+  });
+
   it('delivers nothing while paused and carries on after resume', () => {
     const { controller, seconds, run, showTab, pendingTimer } = rig();
     controller.start();

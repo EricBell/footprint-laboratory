@@ -1,15 +1,17 @@
 /**
  * Session clock (HANDOFF §7): market time derived from wall time.
  *
- *   marketSec = startSec + (now − wallStart − pausedMs) × speed / 1000
+ *   marketSec = baseSec + (now − wallStart − pausedMs) × speed / 1000
  *
  * Nothing is counted tick by tick, so a throttled tab or a sleeping PC loses no
- * time: the next reading is simply further on. There is no auto-pause.
+ * time: the next reading is simply further on. There is no auto-pause. A speed
+ * change moves the reference point, so market time doesn't jump.
  */
 import { isRthSec } from '../engine';
 
-/** Only real time for now; more values can be added here. */
-export type Speed = 1;
+/** Market seconds per wall second. */
+export const SPEEDS = [0.5, 1, 2, 5, 10, 30] as const;
+export type Speed = (typeof SPEEDS)[number];
 
 /** Wall time in milliseconds. */
 export type Now = () => number;
@@ -27,8 +29,10 @@ export interface ClockOptions {
 
 export class SessionClock {
   readonly startSec: number;
-  readonly speed: Speed;
+  private rate: Speed;
   private readonly now: Now;
+  /** Market time at `wallStart`. */
+  private baseSec: number;
   private wallStart: number | null = null;
   private pausedAt: number | null = null;
   private pausedMs = 0;
@@ -36,8 +40,23 @@ export class SessionClock {
   constructor({ startSec = 0, speed = 1, now = Date.now }: ClockOptions = {}) {
     if (!isRthSec(startSec)) throw new RangeError(`start second ${startSec} is outside RTH`);
     this.startSec = startSec;
-    this.speed = speed;
+    this.baseSec = startSec;
+    this.rate = speed;
     this.now = now;
+  }
+
+  get speed(): Speed {
+    return this.rate;
+  }
+
+  /** Market time carries on from where it is, also while paused. */
+  setSpeed(speed: Speed): void {
+    if (this.wallStart !== null) {
+      this.baseSec = this.marketSec();
+      this.wallStart = this.pausedAt ?? this.now();
+      this.pausedMs = 0;
+    }
+    this.rate = speed;
   }
 
   get started(): boolean {
@@ -65,8 +84,8 @@ export class SessionClock {
 
   /** Market time in session seconds, with a fraction. It can run past the close. */
   marketSec(): number {
-    if (this.wallStart === null) return this.startSec;
+    if (this.wallStart === null) return this.baseSec;
     const at = this.pausedAt ?? this.now();
-    return this.startSec + ((at - this.wallStart - this.pausedMs) * this.speed) / 1000;
+    return this.baseSec + ((at - this.wallStart - this.pausedMs) * this.rate) / 1000;
   }
 }

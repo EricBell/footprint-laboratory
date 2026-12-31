@@ -3,13 +3,16 @@
  * session has been revealed. Loading a session ends the current run.
  */
 import { create } from 'zustand';
-import { PlaybackController, type PlaybackState } from '../playback';
+import { PlaybackController, type PlaybackState, type Speed } from '../playback';
 import { useSessionStore } from './session';
 
 export interface PlaybackStore {
   state: PlaybackState;
   /** Last revealed second of the session day; -1 before the start. */
   sec: number;
+  /** Kept for later runs and sessions; a page reload goes back to 1. */
+  speed: Speed;
+  setSpeed(speed: Speed): void;
   /** Starts at 09:30. After an ended run it starts the same session again. */
   start(): void;
   pause(): void;
@@ -19,7 +22,8 @@ export interface PlaybackStore {
 
 export function createPlaybackStore(
   sessions: Pick<typeof useSessionStore, 'getState' | 'subscribe'>,
-  createController: () => PlaybackController = () => new PlaybackController(),
+  createController: (speed: Speed) => PlaybackController = (speed) =>
+    new PlaybackController({ speed }),
 ) {
   let controller: PlaybackController | null = null;
   let unsubscribe = () => {};
@@ -34,13 +38,18 @@ export function createPlaybackStore(
   const store = create<PlaybackStore>()((set, get) => ({
     state: 'idle',
     sec: -1,
+    speed: 1,
+    setSpeed(speed) {
+      set({ speed });
+      controller?.setSpeed(speed);
+    },
     start() {
       const { state } = get();
       if (state === 'running' || state === 'paused') return;
       if (sessions.getState().status !== 'ready') return;
       discard();
       set({ sec: -1 });
-      controller = createController();
+      controller = createController(get().speed);
       unsubscribe = controller.subscribe('view', {
         onTick: (sec) => set({ sec }),
         onState: (next) => set({ state: next }),
