@@ -20,6 +20,10 @@ export function ChartView() {
   const sec = usePlaybackStore((s) => s.sec);
   const footprint = useSettingsStore((s) => s.footprint);
   const layers = useSettingsStore((s) => s.layers);
+  const indicators = useSettingsStore((s) => s.indicators);
+  const emaPeriod = indicators.ema.period;
+  const showEma = indicators.ema.added && indicators.ema.visible;
+  const showVwap = indicators.vwap.added && indicators.vwap.visible;
   // What Auto last picked; the chart reports it as the price scale changes.
   const [autoMult, setAutoMult] = useState<TickMultiplier>(2);
   const tickMult = footprint.tickMultiplier === 'auto' ? autoMult : footprint.tickMultiplier;
@@ -34,9 +38,14 @@ export function ChartView() {
   const data = useMemo(
     () =>
       session && cache
-        ? chartData(session, timeframe, { day: 0, sec }, { cache, tickMult, countdown: playing })
+        ? chartData(
+            session,
+            timeframe,
+            { day: 0, sec },
+            { cache, tickMult, emaPeriod, countdown: playing },
+          )
         : null,
-    [session, cache, timeframe, tickMult, sec, playing],
+    [session, cache, timeframe, tickMult, emaPeriod, sec, playing],
   );
   /** What the chart last showed: a new session or timeframe resets the view. */
   const shown = useRef<{ cache: BarCache; timeframe: Timeframe } | null>(null);
@@ -64,8 +73,8 @@ export function ChartView() {
 
   // After the engine exists (the effects run in order).
   useEffect(() => {
-    engine.current?.setSettings(footprint, layers.strip);
-  }, [footprint, layers.strip]);
+    engine.current?.setSettings(footprint, layers.strip, { ema: showEma, vwap: showVwap });
+  }, [footprint, layers.strip, showEma, showVwap]);
 
   useEffect(() => {
     void useSettingsStore.getState().hydrate();
@@ -79,7 +88,8 @@ export function ChartView() {
   }, [popup]);
 
   const chart = useCallback(() => engine.current, []);
-  const bar = data?.bars[hovered ?? -1] ?? data?.bars.at(-1);
+  const barIndex = data?.bars[hovered ?? -1] ? (hovered as number) : (data?.bars.length ?? 0) - 1;
+  const bar = data?.bars[barIndex];
   const last = data?.bars.at(-1)?.close;
   const previousClose = session?.days.at(-2)?.close;
   // 09:30:00 before the start; 16:00:00 once the last second has played out.
@@ -102,7 +112,11 @@ export function ChartView() {
         <canvas ref={canvas} className="chart" aria-label="Price chart" />
         <div className="chart-header">
           {data && bar && <InfoRow bar={bar} tickSize={data.tickSize} />}
-          <IndicatorTags />
+          <IndicatorTags
+            ema={data?.ema[barIndex] ?? null}
+            vwap={data?.vwap[barIndex] ?? null}
+            tickSize={data?.tickSize ?? 0}
+          />
         </div>
         <ChartButtons chart={chart} autoFit={autoFit} />
         {popup === 'layers' && (

@@ -416,7 +416,7 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | 11 Live playback UI ★ | #32, #33 | Done |
 | 12 Settings dialog + Layers | #36 | Done |
 | 13 Display modes, zones, Auto | #39 | Done |
-| 14 EMA, VWAP, ORH | — | Not started |
+| 14 EMA, VWAP, ORH | #41 | Done |
 | 15 Support / resistance ★ | — | Not started |
 | 16 Market events | — | Not started |
 | 17 L3 generation | — | Not started |
