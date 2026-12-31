@@ -10,7 +10,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 
 | Done and merged | Issue |
 |---|---|
-| Chunks 01–15: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier, EMA, VWAP and ORH, support and resistance | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39, #41, #43 |
+| Chunks 01–16: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier, EMA, VWAP and ORH, support and resistance, market events and the answer key | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39, #41, #43, #46 |
 | Vertical drag and price-axis stretching | #15 |
 | Drag the time axis to scale it | #19 |
 | Generator: less balanced bid/ask split | #17 |
@@ -19,9 +19,9 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Playback speed, 0.5× to 30× | #30 |
 
 - **In progress:** nothing.
-- **Next:** chunk 16 (market events). The ★ review of the chunk 15 levels is the user's to close.
+- **Next:** chunk 17 (Level 3 orders). The ★ review of the chunk 15 levels is the user's to close.
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
-- **Generator version:** 0.3.0.
+- **Generator version:** 0.4.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -40,6 +40,10 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH is faint and labeled `ORH forming` until 09:45.
   - The lines don't affect auto-fit. The ORH label moves left of the newest bar rather than cover it.
   - A removed tag leaves a `+ EMA` / `+ VWAP` chip. Indicator choices are saved; Reset to Defaults leaves them alone.
+- **As built (chunk 16):**
+  - `generator/dayPlan.ts` (regimes of 30–90 min, event schedule) and `generator/events/` (one script per event). A script sets each second's price, volume, bid/ask split and price limits.
+  - 6–12 events a day including history days, at least 10 min apart, between 09:40 and 15:50. Only today's are `drillable`. Every event plays out; there are no failed versions.
+  - Facts cover the signature (`startSec` to `revealSec`). `?debug` shades the spans.
 
 Requirement numbers below (R1–R27) are the ones in section 8 of the requirements doc.
 

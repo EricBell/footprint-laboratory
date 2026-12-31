@@ -3,6 +3,7 @@ export * from './grid';
 export * from './overlays';
 export * from './volumeBars';
 export * from './candles';
+export * from './events';
 export * from './axes';
 export * from './cells';
 export * from './strip';

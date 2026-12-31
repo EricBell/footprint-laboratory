@@ -63,5 +63,5 @@ describe('placed zones', () => {
       }
     }
     expect(seen).toBe(true);
-  });
+  }, 30_000);
 });

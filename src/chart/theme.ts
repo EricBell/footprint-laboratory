@@ -28,6 +28,8 @@ export const theme = {
   orh: '#4be3f5',
   /** Support and resistance. */
   level: '#26a69a',
+  /** The `?debug` event spans. */
+  debug: '#8ab4ff',
   watermark: 'rgba(255, 255, 255, 0.05)',
   font: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } as const;

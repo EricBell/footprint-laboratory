@@ -14,6 +14,9 @@ import {
   TopBar,
 } from './ttg';
 
+/** `?debug` shades the hidden events, to tune them by eye. */
+const debug = new URLSearchParams(window.location.search).has('debug');
+
 export function ChartView() {
   const session = useSessionStore((s) => s.session);
   const playback = usePlaybackStore((s) => s.state);
@@ -42,7 +45,7 @@ export function ChartView() {
             session,
             timeframe,
             { day: 0, sec },
-            { cache, tickMult, emaPeriod, countdown: playing },
+            { cache, tickMult, emaPeriod, debug, countdown: playing },
           )
         : null,
     [session, cache, timeframe, tickMult, emaPeriod, sec, playing],

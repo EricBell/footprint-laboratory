@@ -12,6 +12,7 @@ import {
   drawAxes,
   drawCandles,
   drawCells,
+  drawEvents,
   drawGrid,
   drawOverlays,
   drawStrip,
@@ -369,6 +370,7 @@ export class ChartEngine {
     this.zones ??= placeZones(frame.data, frame.settings);
     drawZones(frame, this.zones);
     drawOverlays(frame, this.lines);
+    drawEvents(frame);
     ctx.restore();
     drawAxes(frame);
     drawStrip(frame);

@@ -19,7 +19,13 @@ import {
   type TickMultiplier,
   type Timeframe,
 } from '../analytics';
-import { RTH_LAST_SEC, getSymbolConfig, type SessionData, type SymbolConfig } from '../engine';
+import {
+  RTH_LAST_SEC,
+  getSymbolConfig,
+  type MarketEvent,
+  type SessionData,
+  type SymbolConfig,
+} from '../engine';
 import { formatCountdown } from './format';
 
 export interface ChartData {
@@ -37,6 +43,8 @@ export interface ChartData {
   orh: OpeningRangeHigh | null;
   /** The support and resistance levels nearest the last price, ascending. */
   levels: ShownLevel[];
+  /** The answer key, for `?debug` only: empty otherwise. */
+  events: PlacedSpan[];
   symbol: string;
   name: string;
   timeframe: Timeframe;
@@ -48,12 +56,51 @@ export interface ChartData {
   countdown: string | null;
 }
 
+/** An event on the bars revealed so far. */
+export interface PlacedSpan {
+  type: MarketEvent['type'];
+  direction: MarketEvent['direction'];
+  price: number;
+  /** Indexes of the bars holding the signature's first and last revealed second. */
+  from: number;
+  signatureEnd: number;
+  /** Index of the last revealed bar of the follow-through. */
+  to: number;
+}
+
+function placeEvents(
+  events: readonly MarketEvent[],
+  bars: readonly Bar[],
+  upTo: Revealed,
+  barSeconds: number,
+): PlacedSpan[] {
+  const index = new Map(bars.map((bar, i) => [`${bar.day}:${bar.startSec}`, i]));
+  return events
+    .filter((e) => e.day < upTo.day || (e.day === upTo.day && e.startSec <= upTo.sec))
+    .map((e) => {
+      const at = (sec: number) => {
+        const shown = e.day === upTo.day ? Math.min(sec, upTo.sec) : sec;
+        return index.get(`${e.day}:${shown - (shown % barSeconds)}`) as number;
+      };
+      return {
+        type: e.type,
+        direction: e.direction,
+        price: e.price,
+        from: at(e.startSec),
+        signatureEnd: at(e.revealSec),
+        to: at(e.endSec),
+      };
+    });
+}
+
 export interface ChartDataOptions {
   /** Keeps closed bars between calls; pass the same one for the same session. */
   cache?: BarCache;
   /** Ticks per footprint row; the symbol's default if not given. */
   tickMult?: TickMultiplier;
   emaPeriod?: number;
+  /** Include the event spans (`?debug`). */
+  debug?: boolean;
   /** Show the time left in the current bar. */
   countdown?: boolean;
 }
@@ -86,6 +133,7 @@ export function chartData(
     tickMult,
     emaPeriod = DEFAULT_EMA_PERIOD,
     countdown = false,
+    debug = false,
   }: ChartDataOptions = {},
 ): ChartData {
   // A negative second means nothing of that day is revealed yet: history only.
@@ -117,6 +165,7 @@ export function chartData(
     ),
     orh: started ? openingRangeHigh(session.tape, revealed.day, revealed.sec) : null,
     levels: price === undefined ? [] : nearestLevels(levelsAt(cache, upTo, mult, config), price),
+    events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
     forming: open,
     strip: buildStrip(bars),
     symbol: config.symbol,
