@@ -10,7 +10,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 
 | Done and merged | Issue |
 |---|---|
-| Chunks 01–14: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier, EMA, VWAP and ORH | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39, #41 |
+| Chunks 01–15: scaffold, engine, worker, bars and strip, footprint marks, chart engine, footprint rendering, TTG chrome, clock and playback controller, live playback UI, Footprint Settings and Layers, display modes, zones and Auto multiplier, EMA, VWAP and ORH, support and resistance | #2, #4, #6, #8, #10, #12, #14, #22, #26, #28, #32, #36, #39, #41, #43 |
 | Vertical drag and price-axis stretching | #15 |
 | Drag the time axis to scale it | #19 |
 | Generator: less balanced bid/ask split | #17 |
@@ -19,7 +19,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Playback speed, 0.5× to 30× | #30 |
 
 - **In progress:** nothing.
-- **Next:** chunk 15 (support and resistance) or 16 (market events).
+- **Next:** chunk 16 (market events). The ★ review of the chunk 15 levels is the user's to close.
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Generator version:** 0.3.0.
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
@@ -208,7 +208,7 @@ interface SymbolConfig {
   institutional: { clipSizes: number[]; ordersPerCluster: [number, number] }; // 500/600 (Fig 3)
   iceberg: { clipSize: number; ordersRange: [number, number] };               // 2,000 (Fig 4)
   levelHitTolerance: Tick;     // 2 ($0.02), section 9 default
-  reversalTicks: Tick;         // 10: move away that counts as a turn, for S/R hits (6.3)
+  reversalTicks: Tick;         // 20: move away that counts as a turn, for S/R hits (6.3)
   defaultTickMultiplier: number; // 2
 }
 
@@ -320,7 +320,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 - **VWAP:** Σ(price × vol)/Σvol over day 0 RTH, exact from the tape.
 - **ORH:** max high from 09:30:00–09:44:59. Drawn from 09:45 on (before that, shown as forming).
 - **Support / resistance:** computed on 1-minute data over all history days plus the revealed session, and updated at each 1-minute close.
-  1. Find swing turns: a local high or low followed by a move away of at least `reversalTicks` (proposed: 10 ticks for SPY, kept in SymbolConfig).
+  1. Find swing turns: a local high or low followed by a move away of at least `reversalTicks` (20 ticks for SPY, kept in SymbolConfig; 10 gave far too many levels).
   2. **Hit** = price comes within `levelHitTolerance` ($0.02) of a level and then turns away by `reversalTicks`. Staying at the level counts once.
   3. Cluster turn prices within tolerance. A cluster with ≥ 3 hits is a level, at the volume-weighted price of its hits.
   4. Show the 3 nearest above (RES) and 3 nearest below (SUP) the last price (section 9 default). The label flips as price crosses.
@@ -430,7 +430,7 @@ Example `spy.json` (values are first guesses; calibration tunes them):
   "institutional": { "clipSizes": [500, 600], "ordersPerCluster": [4, 20] },
   "iceberg": { "clipSize": 2000, "ordersRange": [15, 60] },
   "levelHitTolerance": 2,
-  "reversalTicks": 10,
+  "reversalTicks": 20,
   "defaultTickMultiplier": 2
 }
 ```
@@ -484,4 +484,4 @@ New questions from this plan. The proposed default is used if left unanswered:
 | 5 | Limit-order fill rule | Trade-through, or at-price after the queue volume is used up (section 10) |
 | 6 | Drill frequency | At most ~8 per session, at least 10 market minutes apart |
 | 7 | Start a session later than 09:30? | **Decided (chunk 11): no picker.** Always 09:30 |
-| 8 | Swing reversal size for S/R hits | 10 ticks (SPY) |
+| 8 | Swing reversal size for S/R hits | **Decided (chunk 15): 20 ticks** (SPY); 10 gave far too many levels |
