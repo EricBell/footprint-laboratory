@@ -18,6 +18,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Auto-fit today's bars while they are on screen | #33 |
 | Playback speed, 0.5× to 30× | #30 |
 | Favicon | #50 |
+| Generator version shown in the session panel | #52 |
 
 - **In progress:** nothing.
 - **Next:** chunk 17 (Level 3 orders). No issue yet: open one and wait for approval. Its icebergs belong to the `iceberg_defense` events (`SessionData.events`, `price` is the defended level). `SessionData` has no `l3` yet.
