@@ -21,20 +21,21 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Price reacts to support and resistance | #59 |
 | `?debug` labels each level line with hits and strength | #60 |
 | Support and resistance as zones | #62 |
+| Chunk 17: Level 3 orders | #64 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
 | App version 1.0.0, shown in the session panel | #57 |
 | Layers dropdown colors (`docs/reference/layers-dropdown.png`) | #56 |
 
 - **In progress:** nothing.
-- **Next:** chunk 17 (Level 3 orders). No issue yet: open one and wait for approval. Its icebergs belong to the `iceberg_defense` events (`SessionData.events`, `price` is the defended level). `SessionData` has no `l3` yet.
-- **Waiting on the user's eye:** the chunk 15 ★ review (do the SUP/RES levels look like a trader's?) and the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen.
-- **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level). **Waiting on the user's eye:** do the zones and reactions look believable, and is the chart too crowded?
+- **Next:** chunk 18 (bubbles and order dialogs) or 19 (trading core). No issue yet for either: open one and wait for approval.
+- **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
+- **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
-- **Generator version:** 0.6.0.
-- **App version:** 1.2.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **Generator version:** 0.7.0.
+- **App version:** 1.3.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -53,6 +54,13 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - A reaction needs price to come within 5 ticks of the near edge from at least 20 ticks away, room before the next event, 5 minutes since the last reaction, and no reaction at that zone in the last 30 minutes. Other approaches are left to chance, so price also passes through zones freely.
   - Overlapping zones: the one with most touches keeps its edges and takes the others' touches.
   - Symbol settings are read on first use, not at import, so a bad file shows on screen.
+- **As built (chunk 17):**
+  - `generator/l3.ts` runs after the tape is built, only at prices that traded, adding volume where short. Where price goes is decided in the scripts.
+  - Institutional clusters: `largeOrders.clustersPerHour` outside scripted spans, plus 1–3 in each event and zone reaction.
+  - Icebergs are resting limit orders, a simplified Nasdaq reserve order (Rule 4703(h)): `SessionData.icebergs` holds total, executed, visible, hidden, cancelled and ending; their fills are in `l3` under the order's side (a buy iceberg's shares are in the bid column). The queue ahead of each slice is estimated, as the tape has no order book. Settings: `iceberg` in `spy.json`.
+  - Iceberg defenses end held, filled or cancelled (60/25/15); filled or cancelled ones let price through, so the event's `direction` is then the break. A quarter of zone reactions have an iceberg, drawn without looking at the outcome; those reactions open the same way whatever happens next.
+  - A cross is two records (buy and sell halves) with one `groupId`, always added volume.
+  - Nothing shows on the chart until chunk 18; `npm run session -- <seed>` lists today's large orders.
 - **As built (chunk 13):**
   - Imbalance colors appear in Bid×Ask only; POC, UA, EXH, big cluster (white box) and zones appear in every mode. Zones also show over plain candles.
   - A mitigated zone stays, ending at the candle that crossed it. A zone from the forming candle is fainter and can disappear.

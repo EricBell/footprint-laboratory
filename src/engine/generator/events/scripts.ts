@@ -6,7 +6,8 @@
  */
 import type { Tick } from '../../price';
 import type { Rng } from '../../rng';
-import type { EventType, Script, Second } from './types';
+import type { SymbolConfig } from '../../symbols/schema';
+import type { EventType, IcebergEnding, Script, Second } from './types';
 
 export interface ScriptContext {
   rng: Rng;
@@ -16,6 +17,15 @@ export interface ScriptContext {
   /** Highest and lowest price of the minutes before it. */
   recentHigh: Tick;
   recentLow: Tick;
+  /** How iceberg orders end. */
+  iceberg: SymbolConfig['iceberg'];
+}
+
+/** How an iceberg ends: `rng` decides, by the configured shares. */
+export function icebergEnding(rng: Rng, odds: SymbolConfig['iceberg']): IcebergEnding {
+  const roll = rng.int(1, 100);
+  if (roll <= odds.heldPct) return 'resting';
+  return roll <= odds.heldPct + odds.filledPct ? 'filled' : 'cancelled';
 }
 
 export type Flow = Pick<Second, 'volume' | 'ask'> & Partial<Pick<Second, 'min' | 'max' | 'level'>>;
@@ -124,12 +134,17 @@ function exhaustion({ rng, d, from, recentHigh, recentLow }: ScriptContext): Scr
   return { seconds: path.seconds, start: 0, reveal, price: beyond, direction: d, facts: {} };
 }
 
-/** A hidden order holds one price through 3 to 5 tests. */
-function icebergDefense({ rng, d, from }: ScriptContext): Script {
+/**
+ * A hidden order rests at one price through 3 to 5 tests. Usually the price
+ * holds and leaves the other way; sometimes the order is used up or pulled, and
+ * price goes through.
+ */
+function icebergDefense({ rng, d, from, iceberg }: ScriptContext): Script {
   const path = new Path(from, rng);
+  const ending = icebergEnding(rng, iceberg);
   const level = from - d * rng.int(8, 12);
-  // Never broken by more than a tick.
-  const limit: Partial<Flow> = d === 1 ? { min: level - 1 } : { max: level + 1 };
+  // Nothing trades through the price while the order is there.
+  const limit: Partial<Flow> = d === 1 ? { min: level } : { max: level };
   const side = -d as 1 | -1;
   path.move(level, rng.int(25, 40), { volume: 1.1, ask: lean(side, 0.6), ...limit });
   const start = path.seconds.length - 1;
@@ -148,12 +163,36 @@ function icebergDefense({ rng, d, from }: ScriptContext): Script {
     path.move(level, rng.int(30, 40), { volume: 0.9, ask: lean(side, 0.6), ...limit });
   }
   const reveal = path.seconds.length - 1;
-  path.move(level + d * rng.int(20, 30), rng.int(60, 120), {
-    volume: 1.3,
-    ask: lean(d, 0.66),
-    ...limit,
-  });
-  return { seconds: path.seconds, start, reveal, price: level, direction: d, facts: { tests } };
+  const held = ending === 'resting';
+  if (held) {
+    path.move(level + d * rng.int(20, 30), rng.int(60, 120), {
+      volume: 1.3,
+      ask: lean(d, 0.66),
+      ...limit,
+    });
+  } else {
+    // Gone: price goes through.
+    path.move(level - d * rng.int(20, 30), rng.int(60, 120), {
+      volume: 1.6,
+      ask: lean(side, 0.72),
+    });
+  }
+  return {
+    seconds: path.seconds,
+    start,
+    reveal,
+    price: level,
+    direction: held ? d : side,
+    facts: { tests },
+    iceberg: {
+      side: d === 1 ? 'buy' : 'sell',
+      price: level,
+      ending,
+      start,
+      // Still there while price leaves, if it held.
+      last: held ? path.seconds.length - 1 : reveal,
+    },
+  };
 }
 
 /** A tight range, then a fast move out of it that holds. */

@@ -25,6 +25,15 @@ const whole = (min: number, max: number) => {
   return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
 };
 
+/** [smallest, largest] percentages, above zero and at most `max`. */
+const percentRange = (max: number) => {
+  const error = `must be a number above 0 and at most ${max}`;
+  const value = z.number({ error }).positive({ error }).max(max, { error });
+  return z
+    .tuple([value, value])
+    .refine(([lo, hi]) => lo <= hi, { message: 'first value must be <= second value' });
+};
+
 /** How a level of one strength behaves when price reaches it. */
 const reaction = z
   .object({
@@ -108,12 +117,37 @@ export const SymbolConfigSchema = z
       ),
     iceberg: z
       .object({
-        clipSize: positiveInt,
-        ordersRange: intRange,
+        totalPctAdv: percentRange(5),
+        visiblePctTotal: percentRange(20),
+        heldPct: whole(0, 100),
+        filledPct: whole(0, 100),
+        cancelledPct: whole(0, 100),
+        zoneReactionPct: whole(0, 100),
+      })
+      .strict()
+      .superRefine((i, ctx) => {
+        const total = i.heldPct + i.filledPct + i.cancelledPct;
+        if (total !== 100) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `heldPct + filledPct + cancelledPct must be exactly 100 (is ${total})`,
+          });
+        }
+      })
+      .describe(
+        'Iceberg (reserve) orders: total as % of avgDailyVolume, visible slice as % of the total (each [smallest, largest]), how iceberg defenses end, and the share of zone reactions with one.',
+      ),
+    largeOrders: z
+      .object({
+        clustersPerHour: whole(0, 60),
+        crossesPerHour: whole(0, 60),
+        crossSize: z
+          .tuple([whole(100, 1_000_000), whole(100, 1_000_000)])
+          .refine(([lo, hi]) => lo <= hi, { message: 'first value must be <= second value' }),
       })
       .strict()
       .describe(
-        'Iceberg refills: shares per visible clip (Figure 4: 2,000) and refills per iceberg.',
+        'Large orders outside events: institutional clusters and crosses per hour, and the smallest and largest cross in shares.',
       ),
     levelHitTolerance: whole(0, 10).describe(
       'Wicks ending within this many ticks of a S/R touch line touch it.',

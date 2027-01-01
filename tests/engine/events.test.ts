@@ -133,14 +133,15 @@ describe('event signatures', () => {
     }
   });
 
-  it('iceberg defense: 3-5 tests of a price that holds, then leaves', () => {
-    for (const { event, sig, d, heat, after, seconds } of all('iceberg_defense')) {
+  it('iceberg defense: 3-5 tests of a price, then away from it or through it', () => {
+    for (const { event, sig, heat, after, seconds } of all('iceberg_defense')) {
       expect(event.facts.tests).toBeGreaterThanOrEqual(3);
       expect(event.facts.tests).toBeLessThanOrEqual(5);
       expect(seconds).toBeGreaterThanOrEqual(180);
       expect(seconds).toBeLessThanOrEqual(480);
-      const worst = d === 1 ? sig.low : sig.high;
-      expect((event.price - worst) * d).toBeLessThanOrEqual(1);
+      // Nothing trades through the price during the tests, whichever way it ends.
+      expect(Math.min(event.price - sig.low, sig.high - event.price)).toBeGreaterThanOrEqual(-0);
+      expect(event.price === sig.low || event.price === sig.high).toBe(true);
       expect(sig.rows.get(event.price)).toBe(Math.max(...sig.rows.values()));
       expect(heat).toBeGreaterThan(1.5);
       expect(after).toBeGreaterThanOrEqual(15);

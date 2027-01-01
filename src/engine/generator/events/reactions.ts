@@ -6,7 +6,7 @@
 import type { Tick } from '../../price';
 import type { Rng } from '../../rng';
 import { Path, band, lean, type Flow } from './scripts';
-import type { ReactionOutcome, Second } from './types';
+import type { IcebergEnding, ReactionOutcome, ScriptIceberg, Second } from './types';
 
 /** No reaction script is longer, so room for one can be checked before choosing it. */
 export const MAX_REACTION_SECONDS = 360;
@@ -26,6 +26,8 @@ export interface ReactionContext {
   from: Tick;
   near: Tick;
   far: Tick;
+  /** Set when a resting order waits in the zone: how it ends if the zone breaks. */
+  iceberg?: Exclude<IcebergEnding, 'resting'>;
 }
 
 type ReactionScript = (context: ReactionContext, path: Path) => void;
@@ -39,10 +41,30 @@ function settle(path: Path, rng: Rng, a: 1 | -1): void {
   path.hold(low, high, rng.int(10, 20), { volume: 0.9, ask: 0.5 });
 }
 
+/** Anywhere from the near edge to the far one. */
+const inside = ({ rng, a, near, far }: ReactionContext) =>
+  near + a * rng.int(0, Math.abs(far - near));
+
+/**
+ * The opening against a resting order, at `price` inside the zone. It is the
+ * same however the reaction ends, so it gives nothing away.
+ */
+function meet({ rng, a }: ReactionContext, path: Path, price: Tick): void {
+  path.move(price, rng.int(15, 35), { volume: 0.9, ask: lean(a, 0.62), ...limit(price, a) });
+  const [low, high] = band(price, price - a * 3);
+  path.hold(low, high, rng.int(40, 80), {
+    volume: 1.5,
+    ask: lean(a, 0.72),
+    level: { price, factor: 1.8 },
+    min: low,
+    max: high,
+  });
+}
+
 /** Aggressors press into the zone, get nowhere, and price turns away. */
-const hold: ReactionScript = ({ rng, a, near, far }, path) => {
-  // Anywhere from the near edge to the far one.
-  const deep = near + a * rng.int(0, Math.abs(far - near));
+const hold: ReactionScript = (context, path) => {
+  const { rng, a, near } = context;
+  const deep = inside(context);
   const press = (volume: number) => {
     path.move(deep, rng.int(15, 35), { volume: 0.9, ask: lean(a, 0.62), ...limit(deep, a) });
     const [low, high] = band(deep, deep - a * 3);
@@ -100,10 +122,60 @@ const SCRIPTS: Record<ReactionOutcome, ReactionScript> = {
   breakout,
 };
 
-/** The seconds of one reaction. */
-export function reactionScript(outcome: ReactionOutcome, context: ReactionContext): Second[] {
+/** Leaving the resting order behind after `meet`: turned away, poked past or broken. */
+const AFTER: Record<ReactionOutcome, (context: ReactionContext, path: Path, price: Tick) => void> =
+  {
+    hold: ({ rng, a, near }, path, price) => {
+      path.move(near - a * rng.int(...AWAY_TICKS), rng.int(60, 120), {
+        volume: 0.9,
+        ask: lean(a, 0.36),
+        ...limit(price, a),
+      });
+      settle(path, rng, a);
+    },
+    false_break: ({ rng, a, near, far }, path) => {
+      const end = far + a * rng.int(...FALSE_BREAK_TICKS);
+      const capped = limit(end, a);
+      path.move(end, rng.int(12, 30), { volume: 1.1, ask: lean(a, 0.62), ...capped });
+      path.move(near - a * rng.int(...AWAY_TICKS), rng.int(60, 120), {
+        volume: 1.3,
+        ask: lean(a, 0.3),
+        ...capped,
+      });
+      settle(path, rng, a);
+    },
+    breakout: ({ rng, a, far }, path) => {
+      const out = far + a * rng.int(...AWAY_TICKS);
+      path.move(out, rng.int(45, 100), { volume: 1.7, ask: lean(a, 0.76) });
+      const [back, front] = band(out, out - a * 8);
+      path.hold(back, front, rng.int(60, 120), { volume: 0.8, ask: lean(a, 0.55) });
+    },
+  };
+
+/** The seconds of one reaction, and its resting order if it has one. */
+export function reactionScript(
+  outcome: ReactionOutcome,
+  context: ReactionContext,
+): { seconds: Second[]; iceberg?: ScriptIceberg } {
   const path = new Path(context.from, context.rng);
-  SCRIPTS[outcome](context, path);
+  let iceberg: ScriptIceberg | undefined;
+  if (context.iceberg) {
+    const price = inside(context);
+    meet(context, path, price);
+    const held = outcome === 'hold';
+    const last = path.seconds.length - 1;
+    AFTER[outcome](context, path, price);
+    iceberg = {
+      side: context.a === 1 ? 'sell' : 'buy',
+      price,
+      ending: held ? 'resting' : context.iceberg,
+      start: 0,
+      last: held ? path.seconds.length - 1 : last,
+    };
+  } else {
+    SCRIPTS[outcome](context, path);
+  }
   const loudness = context.rng.range(...LOUDNESS);
-  return path.seconds.map((second) => ({ ...second, volume: second.volume * loudness }));
+  const seconds = path.seconds.map((s) => ({ ...s, volume: s.volume * loudness }));
+  return { seconds, iceberg };
 }
