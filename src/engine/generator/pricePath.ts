@@ -5,16 +5,31 @@
  * is a random walk pulled toward that anchor, with volatility following the
  * intraday volume curve. While an event is active its script sets the price
  * instead, and the anchor is shifted to carry on from where the event left off.
+ * Reaching a support or resistance level starts a script the same way.
+ *
+ * The price is made on demand, so that the levels it reacts to come only from
+ * what has already traded.
  *
  * Only `+ - * /` and `Math.sqrt` are used, so every browser gets the same path
  * (see rng.ts).
  */
+import type { Level } from '../levels';
 import type { Tick } from '../price';
 import { substream, type Rng } from '../rng';
 import type { SymbolConfig } from '../symbols/schema';
 import { RTH_SECONDS, volumeBucket } from '../time';
 import { eventStarts, eventTypes, regimes, type Regime } from './dayPlan';
-import { SCRIPTS, type EventType, type Script, type ScriptContext, type Second } from './events';
+import {
+  MAX_REACTION_SECONDS,
+  REACTIONS,
+  SCRIPTS,
+  type EventType,
+  type LevelReaction,
+  type ReactionOutcome,
+  type Script,
+  type ScriptContext,
+  type Second,
+} from './events';
 
 /**
  * Scales the second-to-second noise. A pure random walk carrying the whole daily
@@ -39,6 +54,14 @@ export function meanVolumeWeight(config: SymbolConfig): number {
 const RECENT_SECONDS = 10 * 60;
 /** Share of the shift after an event left a second later: a half-life of 20 min. */
 const SHIFT_DECAY = 0.999422550455916;
+/** Price has reached a level when it comes this close, in ticks. */
+const APPROACH_TICKS = 5;
+/** It must have been this far away recently, so lingering isn't a new test. */
+const CAME_FROM_TICKS = 20;
+/** One level isn't reacted to twice within this long. */
+const LEVEL_COOLDOWN = 30 * 60;
+/** Quiet left between one script and the next. */
+const SCRIPT_GAP = 60;
 
 export interface PlacedEvent {
   type: EventType;
@@ -47,12 +70,27 @@ export interface PlacedEvent {
   script: Script;
 }
 
+/** The levels as of the last closed 1-minute bar. */
+export interface KnownLevels {
+  levels: readonly Level[];
+  knownAt: LevelReaction['knownAt'];
+}
+
+export interface Reactions {
+  dayIndex: number;
+  rng: Rng;
+  known: () => KnownLevels;
+}
+
 export interface DayPath {
-  /** One price per RTH second. */
+  /** One price per RTH second, filled as far as `ensure` has been asked. */
   price: Int32Array;
   /** The scripted seconds; undefined where the market is on its own. */
   scripted: (Second | undefined)[];
   events: PlacedEvent[];
+  reactions: LevelReaction[];
+  /** Makes the price up to and including `sec`. */
+  ensure: (sec: number) => void;
 }
 
 /** One price per RTH second, starting at `open`. */
@@ -62,6 +100,7 @@ export function pricePath(
   rng: Rng,
   planRng: Rng,
   eventRng: Rng,
+  reacting?: Reactions,
 ): DayPath {
   const dayMove = dailyMoveTicks(config, open);
   const plan = regimes(dayMove, planRng);
@@ -95,7 +134,79 @@ export function pricePath(
     const { startSec, endSec, move } = plan[regime] as Regime;
     return base + (move * (sec - startSec)) / (endSec - startSec);
   };
-  for (let sec = 1; sec < RTH_SECONDS; sec++) {
+  const reactions: LevelReaction[] = [];
+  /** The first second after the last script. */
+  let free = 0;
+  let next = 1;
+
+  /** Writes a script from `sec` on, and carries the walk on from where it ends. */
+  const play = (sec: number, seconds: readonly Second[]) => {
+    for (const second of seconds) {
+      scripted[sec] = second;
+      price[sec++] = second.price;
+    }
+    x = price[sec - 1] as number;
+    shift = x - anchorAt(sec - 1);
+    next = sec;
+    free = sec + SCRIPT_GAP;
+  };
+
+  const cameFrom = (sec: number, level: Tick, a: 1 | -1) => {
+    for (let t = Math.max(0, sec - RECENT_SECONDS); t < sec; t++) {
+      if ((level - (price[t] as number)) * a >= CAME_FROM_TICKS) return true;
+    }
+    return false;
+  };
+
+  /** Starts a reaction if the walk's next price, `to`, reaches a level. */
+  const react = (sec: number, to: number): boolean => {
+    if (!reacting || sec < free) return false;
+    // Room for any reaction before the next event, so length never picks the outcome.
+    const limit = starts[events.length] ?? RTH_SECONDS;
+    if (sec + MAX_REACTION_SECONDS + SCRIPT_GAP > limit) return false;
+    const from = price[sec - 1] as number;
+    const { levels, knownAt } = reacting.known();
+    for (const level of levels) {
+      const a = level.price > from ? 1 : -1;
+      if (Math.abs(level.price - from) <= APPROACH_TICKS) continue;
+      if ((to - level.price) * a < -APPROACH_TICKS) continue;
+      const tested = reactions.some(
+        (r) =>
+          sec - r.startSec < LEVEL_COOLDOWN &&
+          Math.abs(r.price - level.price) < config.reversalTicks,
+      );
+      if (tested || !cameFrom(sec, level.price, a)) continue;
+
+      const { minor, major } = config.levelReactions;
+      const strength = level.hits >= major.hits ? 'major' : 'minor';
+      const odds = strength === 'major' ? major : minor;
+      const roll = reacting.rng.int(1, 100);
+      const outcome: ReactionOutcome =
+        roll <= odds.holdPct
+          ? 'hold'
+          : roll <= odds.holdPct + odds.falseBreakPct
+            ? 'false_break'
+            : 'breakout';
+      const seconds = REACTIONS[outcome]({ rng: reacting.rng, a, from, level: level.price });
+      reactions.push({
+        day: reacting.dayIndex,
+        startSec: sec,
+        endSec: sec + seconds.length - 1,
+        price: level.price,
+        hits: level.hits,
+        strength,
+        outcome,
+        approach: a === 1 ? 'up' : 'down',
+        knownAt,
+      });
+      play(sec, seconds);
+      return true;
+    }
+    return false;
+  };
+
+  const step = () => {
+    const sec = next;
     const i = events.length;
     if (sec === starts[i]) {
       let recentHigh = -Infinity;
@@ -111,18 +222,22 @@ export function pricePath(
         recentLow,
       });
       events.push({ type: types[i] as EventType, sec, script });
-      for (const second of script.seconds) {
-        scripted[sec] = second;
-        price[sec++] = second.price;
-      }
-      x = price[--sec] as number;
-      shift = x - anchorAt(sec);
-      continue;
+      play(sec, script.seconds);
+      return;
     }
     shift *= SHIFT_DECAY;
     const weight = config.intradayVolumeCurve[volumeBucket(sec)] as number;
-    x += PULL * (anchorAt(sec) + shift - x) + noise * Math.sqrt(weight / mean) * rng.normal();
+    const to =
+      x + PULL * (anchorAt(sec) + shift - x) + noise * Math.sqrt(weight / mean) * rng.normal();
+    if (react(sec, Math.round(to))) return;
+    x = to;
     price[sec] = Math.round(x);
-  }
-  return { price, scripted, events };
+    next = sec + 1;
+  };
+
+  const ensure = (sec: number) => {
+    const until = Math.min(sec, RTH_SECONDS - 1);
+    while (next <= until) step();
+  };
+  return { price, scripted, events, reactions, ensure };
 }

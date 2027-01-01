@@ -18,6 +18,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Auto-fit today's bars while they are on screen | #33 |
 | Playback speed, 0.5× to 30× | #30 |
 | Favicon | #50 |
+| Price reacts to support and resistance | #59 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
 | App version 1.0.0, shown in the session panel | #57 |
@@ -26,11 +27,12 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 - **In progress:** nothing.
 - **Next:** chunk 17 (Level 3 orders). No issue yet: open one and wait for approval. Its icebergs belong to the `iceberg_defense` events (`SessionData.events`, `price` is the defended level). `SessionData` has no `l3` yet.
 - **Waiting on the user's eye:** the chunk 15 ★ review (do the SUP/RES levels look like a trader's?) and the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen.
+- **Level reactions (#59):** when price reaches a SUP/RES level it holds, false-breaks or breaks out. Settings are `levelReactions` in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 13 a day, never during a scripted event; daily volume is about 8% over target. **Waiting on the user's eye:** do holds and breaks look believable?
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
-- **Generator version:** 0.4.0.
-- **App version:** 1.0.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **Generator version:** 0.5.0.
+- **App version:** 1.1.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -43,6 +45,11 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - Every session starts at 09:30. Before Start only the history days show. Badge: READY, LIVE, PAUSED, ENDED. No auto-pause when hidden.
   - Sideways drag or scroll stops following the newest bar; the Live button resumes. Auto-fit fits only today's bars while any are on screen (at least 40 ticks).
   - Settings and layers are saved in IndexedDB (`persistence/db.ts`, `state/settings.ts`). Both popups open on the left so the live candle stays visible.
+- **As built (#59):**
+  - The level calculation is in `engine/levels.ts`; `analytics` re-exports it, so chart and generator share it.
+  - The price path is made on demand as the flow reaches it, so levels come only from earlier trading. The day's volume scale is fixed beforehand from the day without reactions.
+  - A reaction needs price to come within 5 ticks from at least 20 ticks away, room before the next event, and no reaction at that level in the last 30 minutes. Other approaches to a level are left to chance.
+  - Symbol settings are now read on first use, not at import, so a bad file shows on screen.
 - **As built (chunk 13):**
   - Imbalance colors appear in Bid×Ask only; POC, UA, EXH, big cluster (white box) and zones appear in every mode. Zones also show over plain candles.
   - A mitigated zone stays, ending at the candle that crossed it. A zone from the forming candle is fainter and can disappear.
@@ -343,6 +350,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
   2. **Hit** = price comes within `levelHitTolerance` ($0.02) of a level and then turns away by `reversalTicks`. Staying at the level counts once.
   3. Cluster turn prices within tolerance. A cluster with ≥ 3 hits is a level, at the volume-weighted price of its hits.
   4. Show the 3 nearest above (RES) and 3 nearest below (SUP) the last price (section 9 default). The label flips as price crosses.
+- **Level reactions (#59):** the generator works out the same levels as it goes. A level with `major.hits` or more is major. On reaching one, price holds, false-breaks (3–10 ticks through, then back) or breaks out, by the percentages in `levelReactions`.
 
 ### 6.4 Bubbles (section 3, R7, R17, R22–R24)
 - Bubbles are grouped by `(bar, groupId)`, or by `(bar, price, kind, side)` when there's no group. The label is the order count (`▼ 16`, `▲ 9`, `◆ ×51`, or a gray crossing marker).

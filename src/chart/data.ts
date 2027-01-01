@@ -22,6 +22,7 @@ import {
 import {
   RTH_LAST_SEC,
   getSymbolConfig,
+  type LevelReaction,
   type MarketEvent,
   type SessionData,
   type SymbolConfig,
@@ -45,6 +46,8 @@ export interface ChartData {
   levels: ShownLevel[];
   /** The answer key, for `?debug` only: empty otherwise. */
   events: PlacedSpan[];
+  /** What price did at levels so far, also for `?debug` only. */
+  reactions: PlacedReaction[];
   symbol: string;
   name: string;
   timeframe: Timeframe;
@@ -68,29 +71,63 @@ export interface PlacedSpan {
   to: number;
 }
 
+/** A level reaction on the bars revealed so far. */
+export interface PlacedReaction {
+  outcome: LevelReaction['outcome'];
+  strength: LevelReaction['strength'];
+  price: number;
+  from: number;
+  to: number;
+}
+
+/** Keeps the spans that have started, and finds the bar of any of their seconds. */
+function placer<T extends { day: number; startSec: number }>(
+  spans: readonly T[],
+  bars: readonly Bar[],
+  upTo: Revealed,
+  barSeconds: number,
+) {
+  const index = new Map(bars.map((bar, i) => [`${bar.day}:${bar.startSec}`, i]));
+  return spans
+    .filter((e) => e.day < upTo.day || (e.day === upTo.day && e.startSec <= upTo.sec))
+    .map((span) => ({
+      span,
+      at: (sec: number) => {
+        const shown = span.day === upTo.day ? Math.min(sec, upTo.sec) : sec;
+        return index.get(`${span.day}:${shown - (shown % barSeconds)}`) as number;
+      },
+    }));
+}
+
 function placeEvents(
   events: readonly MarketEvent[],
   bars: readonly Bar[],
   upTo: Revealed,
   barSeconds: number,
 ): PlacedSpan[] {
-  const index = new Map(bars.map((bar, i) => [`${bar.day}:${bar.startSec}`, i]));
-  return events
-    .filter((e) => e.day < upTo.day || (e.day === upTo.day && e.startSec <= upTo.sec))
-    .map((e) => {
-      const at = (sec: number) => {
-        const shown = e.day === upTo.day ? Math.min(sec, upTo.sec) : sec;
-        return index.get(`${e.day}:${shown - (shown % barSeconds)}`) as number;
-      };
-      return {
-        type: e.type,
-        direction: e.direction,
-        price: e.price,
-        from: at(e.startSec),
-        signatureEnd: at(e.revealSec),
-        to: at(e.endSec),
-      };
-    });
+  return placer(events, bars, upTo, barSeconds).map(({ span: e, at }) => ({
+    type: e.type,
+    direction: e.direction,
+    price: e.price,
+    from: at(e.startSec),
+    signatureEnd: at(e.revealSec),
+    to: at(e.endSec),
+  }));
+}
+
+function placeReactions(
+  reactions: readonly LevelReaction[],
+  bars: readonly Bar[],
+  upTo: Revealed,
+  barSeconds: number,
+): PlacedReaction[] {
+  return placer(reactions, bars, upTo, barSeconds).map(({ span: r, at }) => ({
+    outcome: r.outcome,
+    strength: r.strength,
+    price: r.price,
+    from: at(r.startSec),
+    to: at(r.endSec),
+  }));
 }
 
 export interface ChartDataOptions {
@@ -118,7 +155,10 @@ function levelsAt(
   let memo = levelMemo.get(cache);
   if (memo?.bars !== minutes.length) {
     const turns = swingTurns(minutes, config.reversalTicks);
-    memo = { bars: minutes.length, levels: findLevels(turns, config.levelHitTolerance) };
+    memo = {
+      bars: minutes.length,
+      levels: findLevels(turns, config.levelHitTolerance, config.levelReactions.minor.hits),
+    };
     levelMemo.set(cache, memo);
   }
   return memo.levels;
@@ -166,6 +206,7 @@ export function chartData(
     orh: started ? openingRangeHigh(session.tape, revealed.day, revealed.sec) : null,
     levels: price === undefined ? [] : nearestLevels(levelsAt(cache, upTo, mult, config), price),
     events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
+    reactions: debug ? placeReactions(session.reactions, bars, upTo, timeframe * 60) : [],
     forming: open,
     strip: buildStrip(bars),
     symbol: config.symbol,

@@ -14,5 +14,9 @@
   "iceberg": { "clipSize": 2000, "ordersRange": [15, 60] },
   "levelHitTolerance": 2,
   "reversalTicks": 20,
+  "levelReactions": {
+    "minor": { "hits": 3, "holdPct": 45, "falseBreakPct": 15, "breakoutPct": 40 },
+    "major": { "hits": 5, "holdPct": 60, "falseBreakPct": 20, "breakoutPct": 20 }
+  },
   "defaultTickMultiplier": 2
 }
