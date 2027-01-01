@@ -6,6 +6,7 @@ import { RTH_LAST_SEC, RTH_SECONDS, formatPrice } from '../engine';
 import { usePlaybackStore, useSessionStore, useSettingsStore } from '../state';
 import {
   BottomBar,
+  BubbleDialog,
   ChartButtons,
   FootprintSettingsDialog,
   IndicatorTags,
@@ -36,6 +37,9 @@ export function ChartView() {
   const [timeframe, setTimeframe] = useState<Timeframe>(3);
   const [hovered, setHovered] = useState<number | null>(null);
   const [autoFit, setAutoFit] = useState(true);
+  /** The marker whose orders are open, and where it was clicked. */
+  const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
+  const markers = layers.orderFlow ? layers.markerLayout : null;
   const cache = useMemo(() => (session ? new BarCache(session.tape) : null), [session]);
   const playing = playback === 'running' || playback === 'paused';
   const data = useMemo(
@@ -45,10 +49,10 @@ export function ChartView() {
             session,
             timeframe,
             { day: 0, sec },
-            { cache, tickMult, emaPeriod, debug, countdown: playing },
+            { cache, tickMult, emaPeriod, debug, markers, countdown: playing },
           )
         : null,
-    [session, cache, timeframe, tickMult, emaPeriod, sec, playing],
+    [session, cache, timeframe, tickMult, emaPeriod, markers, sec, playing],
   );
   /** What the chart last showed: a new session or timeframe resets the view. */
   const shown = useRef<{ cache: BarCache; timeframe: Timeframe } | null>(null);
@@ -58,6 +62,7 @@ export function ChartView() {
       onHover: setHovered,
       onAutoFit: setAutoFit,
       onTickMult: setAutoMult,
+      onBubble: setPicked,
     });
     engine.current = chart;
     return () => {
@@ -83,12 +88,23 @@ export function ChartView() {
     void useSettingsStore.getState().hydrate();
   }, []);
 
+  // A marker that a new layout, timeframe or session no longer has just closes.
+  const openBubble = data?.bubbles.find((b) => b.key === picked?.key) ?? null;
+  const openKey = openBubble?.key ?? null;
   useEffect(() => {
-    if (!popup) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
+    engine.current?.selectBubble(openKey);
+  }, [openKey]);
+
+  useEffect(() => {
+    if (!popup && !openKey) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setPopup(null);
+      setPicked(null);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [popup]);
+  }, [popup, openKey]);
 
   const chart = useCallback(() => engine.current, []);
   const barIndex = data?.bars[hovered ?? -1] ? (hovered as number) : (data?.bars.length ?? 0) - 1;
@@ -122,6 +138,14 @@ export function ChartView() {
           />
         </div>
         <ChartButtons chart={chart} autoFit={autoFit} />
+        {openBubble && picked && data && (
+          <BubbleDialog
+            bubble={openBubble}
+            tickSize={data.tickSize}
+            at={picked}
+            onClose={() => setPicked(null)}
+          />
+        )}
         {popup === 'layers' && (
           <LayersPanel onClose={() => setPopup(null)} onSettings={() => setPopup('settings')} />
         )}
