@@ -1,4 +1,4 @@
-import { ET_UTC_OFFSET_LABEL, GENERATOR_VERSION, secToClock } from '../../engine';
+import { ET_UTC_OFFSET_LABEL, secToClock } from '../../engine';
 import type { ChartEngine } from '../../chart';
 import { Icon, Stub } from './Controls';
 
@@ -23,9 +23,6 @@ export function BottomBar({
         <Icon name="calendar" />
       </Stub>
       <span className="spacer" />
-      <span className="version" title="Market generator version">
-        ver {GENERATOR_VERSION}
-      </span>
       <span className="clock">
         {secToClock(sec)} {ET_UTC_OFFSET_LABEL}
       </span>

@@ -66,17 +66,6 @@ main {
   color: #a1a1aa;
 }
 
-.ttg-bottom {
-  position: relative;
-}
-
-.version {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.75rem;
-}
-
 .spacer {
   flex: 1;
 }
@@ -313,6 +302,13 @@ button.tag {
   font-size: 0.8125rem;
   background: #11141a;
   border-left: 1px solid #2a2e39;
+}
+
+.lab .version {
+  margin-top: auto;
+  align-self: center;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .lab.collapsed {
