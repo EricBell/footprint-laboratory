@@ -5,16 +5,16 @@
  * The data is a function of (seed, symbol settings, GENERATOR_VERSION) only.
  * `playDate` just labels the days.
  */
-import { SwingTracker, findLevels, type LevelBar } from '../levels';
 import { toTicks, type Tick } from '../price';
 import { substream, type Rng } from '../rng';
-import type { SymbolConfig } from '../symbols/schema';
+import { zoneSettings, type SymbolConfig } from '../symbols/schema';
 import { TapeBuilder, type Tape } from '../tape';
 import { RTH_SECONDS, sessionDates } from '../time';
+import { ZONE_BAR_SECONDS, findZones, type ZoneBar } from '../zones';
 import { GENERATOR_VERSION } from '../version';
 import type { LevelReaction, MarketEvent } from './events';
 import { addDayFlow, volumeScale } from './flow';
-import { dailyMoveTicks, pricePath, type KnownLevels, type PlacedEvent } from './pricePath';
+import { dailyMoveTicks, pricePath, type KnownZones, type PlacedEvent } from './pricePath';
 
 export const HISTORY_DAYS = 5;
 /** Overnight gap (standard deviation) as a fraction of the daily move. */
@@ -48,9 +48,9 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
   let previousClose: Tick | null = null;
   const placed: { day: number; event: PlacedEvent }[] = [];
   const reactions: LevelReaction[] = [];
-  // The same 1-minute bars and levels the chart works out from the tape.
-  const swings = new SwingTracker(config.reversalTicks);
-  let known: KnownLevels = { levels: [], knownAt: { day: -HISTORY_DAYS, sec: 0 } };
+  // The same 3-minute candles and zones the chart works out from the tape.
+  const candles: ZoneBar[] = [];
+  let known: KnownZones = { zones: [], knownAt: { day: -HISTORY_DAYS, sec: 0 } };
   sessionDates(playDate, HISTORY_DAYS).forEach((date, i) => {
     const dayIndex = i - HISTORY_DAYS;
     // A day's price stream, after its overnight gap is drawn. Asked for twice,
@@ -81,7 +81,7 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
       known: () => known,
     });
     builder.startDay(dayIndex);
-    let minute: LevelBar | null = null;
+    let candle: ZoneBar | null = null;
     addDayFlow(
       builder,
       config,
@@ -92,23 +92,18 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
       substream(seed, `finished/day${dayIndex}`),
       (sec, price, levels) => {
         if (levels.length > 0) {
-          minute ??= { open: price, high: -Infinity, low: Infinity, close: price, volume: 0 };
-          minute.close = price;
+          candle ??= { open: price, high: -Infinity, low: Infinity, close: price };
+          candle.close = price;
           for (const level of levels) {
-            minute.high = Math.max(minute.high, level.price);
-            minute.low = Math.min(minute.low, level.price);
-            minute.volume += level.shares;
+            candle.high = Math.max(candle.high, level.price);
+            candle.low = Math.min(candle.low, level.price);
           }
         }
-        if (sec % 60 !== 59 || !minute) return;
-        swings.push(minute);
-        minute = null;
+        if (sec % ZONE_BAR_SECONDS !== ZONE_BAR_SECONDS - 1 || !candle) return;
+        candles.push(candle);
+        candle = null;
         known = {
-          levels: findLevels(
-            swings.turns,
-            config.levelHitTolerance,
-            config.levelReactions.minor.hits,
-          ),
+          zones: findZones(candles, zoneSettings(config)),
           knownAt: { day: dayIndex, sec },
         };
       },

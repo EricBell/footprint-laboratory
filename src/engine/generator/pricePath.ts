@@ -5,29 +5,29 @@
  * is a random walk pulled toward that anchor, with volatility following the
  * intraday volume curve. While an event is active its script sets the price
  * instead, and the anchor is shifted to carry on from where the event left off.
- * Reaching a support or resistance level starts a script the same way.
+ * Reaching a support or resistance zone starts a script the same way.
  *
- * The price is made on demand, so that the levels it reacts to come only from
+ * The price is made on demand, so that the zones it reacts to come only from
  * what has already traded.
  *
  * Only `+ - * /` and `Math.sqrt` are used, so every browser gets the same path
  * (see rng.ts).
  */
-import type { Level } from '../levels';
 import type { Tick } from '../price';
 import { substream, type Rng } from '../rng';
 import type { SymbolConfig } from '../symbols/schema';
 import { RTH_SECONDS, volumeBucket } from '../time';
+import type { Zone } from '../zones';
 import { eventStarts, eventTypes, regimes, type Regime } from './dayPlan';
 import {
   MAX_REACTION_SECONDS,
-  REACTIONS,
   SCRIPTS,
   type EventType,
   type LevelReaction,
   type ReactionOutcome,
   type Script,
   type ScriptContext,
+  reactionScript,
   type Second,
 } from './events';
 
@@ -54,14 +54,14 @@ export function meanVolumeWeight(config: SymbolConfig): number {
 const RECENT_SECONDS = 10 * 60;
 /** Share of the shift after an event left a second later: a half-life of 20 min. */
 const SHIFT_DECAY = 0.999422550455916;
-/** Price has reached a level when it comes this close, in ticks. */
+/** Price has reached a zone when it comes this close to its near edge, in ticks. */
 const APPROACH_TICKS = 5;
 /** It must have been this far away recently, so lingering isn't a new test. */
 const CAME_FROM_TICKS = 20;
-/** One level isn't reacted to twice within this long. */
-const LEVEL_COOLDOWN = 30 * 60;
-/** Quiet left between one script and the next. */
-const SCRIPT_GAP = 60;
+/** One zone isn't reacted to twice within this long. */
+const ZONE_COOLDOWN = 30 * 60;
+/** Quiet left between one script and the next reaction. */
+const REACTION_GAP = 5 * 60;
 
 export interface PlacedEvent {
   type: EventType;
@@ -70,16 +70,16 @@ export interface PlacedEvent {
   script: Script;
 }
 
-/** The levels as of the last closed 1-minute bar. */
-export interface KnownLevels {
-  levels: readonly Level[];
+/** The zones as of the last closed 3-minute candle. */
+export interface KnownZones {
+  zones: readonly Zone[];
   knownAt: LevelReaction['knownAt'];
 }
 
 export interface Reactions {
   dayIndex: number;
   rng: Rng;
-  known: () => KnownLevels;
+  known: () => KnownZones;
 }
 
 export interface DayPath {
@@ -148,7 +148,7 @@ export function pricePath(
     x = price[sec - 1] as number;
     shift = x - anchorAt(sec - 1);
     next = sec;
-    free = sec + SCRIPT_GAP;
+    free = sec + REACTION_GAP;
   };
 
   const cameFrom = (sec: number, level: Tick, a: 1 | -1) => {
@@ -158,27 +158,29 @@ export function pricePath(
     return false;
   };
 
-  /** Starts a reaction if the walk's next price, `to`, reaches a level. */
+  /** Starts a reaction if the walk's next price, `to`, reaches a zone. */
   const react = (sec: number, to: number): boolean => {
     if (!reacting || sec < free) return false;
     // Room for any reaction before the next event, so length never picks the outcome.
     const limit = starts[events.length] ?? RTH_SECONDS;
-    if (sec + MAX_REACTION_SECONDS + SCRIPT_GAP > limit) return false;
+    if (sec + MAX_REACTION_SECONDS + REACTION_GAP > limit) return false;
     const from = price[sec - 1] as number;
-    const { levels, knownAt } = reacting.known();
-    for (const level of levels) {
-      const a = level.price > from ? 1 : -1;
-      if (Math.abs(level.price - from) <= APPROACH_TICKS) continue;
-      if ((to - level.price) * a < -APPROACH_TICKS) continue;
+    const { zones, knownAt } = reacting.known();
+    for (const zone of zones) {
+      // Inside a zone there is no way in to react to.
+      if (from >= zone.low && from <= zone.high) continue;
+      const a = from < zone.low ? 1 : -1;
+      const near = a === 1 ? zone.low : zone.high;
+      const far = a === 1 ? zone.high : zone.low;
+      if ((near - from) * a <= APPROACH_TICKS) continue;
+      if ((to - near) * a < -APPROACH_TICKS) continue;
       const tested = reactions.some(
-        (r) =>
-          sec - r.startSec < LEVEL_COOLDOWN &&
-          Math.abs(r.price - level.price) < config.reversalTicks,
+        (r) => sec - r.startSec < ZONE_COOLDOWN && r.low <= zone.high && r.high >= zone.low,
       );
-      if (tested || !cameFrom(sec, level.price, a)) continue;
+      if (tested || !cameFrom(sec, near, a)) continue;
 
       const { minor, major } = config.levelReactions;
-      const strength = level.hits >= major.hits ? 'major' : 'minor';
+      const strength = zone.hits >= major.hits ? 'major' : 'minor';
       const odds = strength === 'major' ? major : minor;
       const roll = reacting.rng.int(1, 100);
       const outcome: ReactionOutcome =
@@ -187,13 +189,15 @@ export function pricePath(
           : roll <= odds.holdPct + odds.falseBreakPct
             ? 'false_break'
             : 'breakout';
-      const seconds = REACTIONS[outcome]({ rng: reacting.rng, a, from, level: level.price });
+      const seconds = reactionScript(outcome, { rng: reacting.rng, a, from, near, far });
       reactions.push({
         day: reacting.dayIndex,
         startSec: sec,
         endSec: sec + seconds.length - 1,
-        price: level.price,
-        hits: level.hits,
+        price: zone.line,
+        low: zone.low,
+        high: zone.high,
+        hits: zone.hits,
         strength,
         outcome,
         approach: a === 1 ? 'up' : 'down',

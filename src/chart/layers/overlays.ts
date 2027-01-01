@@ -14,6 +14,8 @@ export interface ShownLines {
 }
 
 const FORMING_ALPHA = 0.45;
+/** Faint enough to read candles through. */
+const ZONE_ALPHA = 0.14;
 
 export function drawOverlays(f: Frame, shown: ShownLines): void {
   drawHorizontals(f);
@@ -55,9 +57,12 @@ interface Horizontal {
   alpha: number;
 }
 
-/** ORH and the levels: dashed lines across the plot, labeled at the right. */
+/**
+ * ORH and the zones: a dashed line across the plot for ORH and each touch line,
+ * labeled at the right.
+ */
 function drawHorizontals(f: Frame): void {
-  const { orh, levels, tickSize } = f.data;
+  const { orh, zones, tickSize } = f.data;
   const line = (price: number, text: string, color: string, alpha = 1): Horizontal => ({
     y: Math.round(priceToY(f.scale, price)),
     text,
@@ -75,7 +80,7 @@ function drawHorizontals(f: Frame): void {
           ),
         ]
       : []),
-    ...levels.map(({ price, side, hits, strength }) => {
+    ...zones.map(({ line: price, side, hits, strength }) => {
       const label = `${side.toUpperCase()} · ${formatPrice(price, tickSize)}`;
       // Only `?debug` gives a strength.
       const note = strength && ` · ${hits}× ${strength === 'major' ? 'MAJOR' : 'minor'}`;
@@ -85,6 +90,15 @@ function drawHorizontals(f: Frame): void {
 
   const { ctx, dpr } = f;
   ctx.save();
+  // The zones: a band to the far side of each touch line.
+  ctx.globalAlpha = ZONE_ALPHA;
+  ctx.fillStyle = theme.level;
+  for (const { low, high } of zones) {
+    // Whole ticks: each price covers half a tick either side.
+    const top = Math.max(0, priceToY(f.scale, high + 0.5));
+    const bottom = Math.min(f.plotHeight, priceToY(f.scale, low - 0.5));
+    if (bottom > top) ctx.fillRect(0, top, f.plotWidth, bottom - top);
+  }
   ctx.lineWidth = Math.max(1, Math.floor(dpr));
   ctx.setLineDash([7 * dpr, 5 * dpr]);
   for (const { y, color, alpha } of lines) {

@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { VOLUME_BUCKETS } from '../time';
 import { isOnTickGrid } from '../price';
+import type { ZoneSettings } from '../zones';
 
 /** Tick multipliers the footprint offers (HANDOFF §6.1). */
 export const TICK_MULTIPLIERS = [1, 2, 4, 5, 10, 20] as const;
@@ -27,7 +28,7 @@ const whole = (min: number, max: number) => {
 /** How a level of one strength behaves when price reaches it. */
 const reaction = z
   .object({
-    hits: whole(2, 20),
+    hits: whole(2, 100),
     holdPct: whole(0, 100),
     falseBreakPct: whole(0, 100),
     breakoutPct: whole(0, 100),
@@ -114,16 +115,16 @@ export const SymbolConfigSchema = z
       .describe(
         'Iceberg refills: shares per visible clip (Figure 4: 2,000) and refills per iceberg.',
       ),
-    levelHitTolerance: z
-      .number()
-      .int()
-      .nonnegative()
-      .describe('Ticks within which price counts as touching a S/R level. Default 2 ($0.02).'),
-    reversalTicks: positiveInt.describe(
-      'Ticks price must move away from a turn for it to count as a S/R hit (HANDOFF §6.3).',
+    levelHitTolerance: whole(0, 10).describe(
+      'Wicks ending within this many ticks of a S/R touch line touch it.',
+    ),
+    wickMinTicks: whole(1, 100).describe('The shortest candle wick that counts as a S/R touch.'),
+    zoneMinTicks: whole(1, 500).describe('Narrowest S/R zone, in ticks.'),
+    zoneMaxTicks: whole(1, 500).describe(
+      'Widest S/R zone, in ticks. Set the limits by how volatile the symbol is.',
     ),
     levelReactions: levelReactions.describe(
-      'S/R levels: hits that make a level minor or major, and how often each holds, false-breaks or breaks out.',
+      'S/R zones: touches that make a level minor or major, and how often each holds, false-breaks or breaks out.',
     ),
     defaultTickMultiplier: z
       .number()
@@ -133,6 +134,10 @@ export const SymbolConfigSchema = z
       .describe('Ticks per footprint row when the chart opens.'),
   })
   .strict()
+  .refine((c) => c.zoneMinTicks <= c.zoneMaxTicks, {
+    message: 'must not be above zoneMaxTicks',
+    path: ['zoneMinTicks'],
+  })
   .refine((c) => isOnTickGrid(c.startPrice, c.tickSize), {
     message: 'startPrice must be a whole number of ticks',
     path: ['startPrice'],
@@ -152,4 +157,15 @@ export function parseSymbolConfig(raw: unknown, source: string): SymbolConfig {
     return `  - ${path}: ${issue.message}`;
   });
   throw new Error(`Invalid symbol settings in ${source}:\n${lines.join('\n')}`);
+}
+
+/** The symbol's settings for finding S/R zones. */
+export function zoneSettings(config: SymbolConfig): ZoneSettings {
+  return {
+    tolerance: config.levelHitTolerance,
+    wickMin: config.wickMinTicks,
+    widthMin: config.zoneMinTicks,
+    widthMax: config.zoneMaxTicks,
+    minHits: config.levelReactions.minor.hits,
+  };
 }
