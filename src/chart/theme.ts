@@ -28,6 +28,9 @@ export const theme = {
   orh: '#4be3f5',
   /** Support and resistance. */
   level: '#26a69a',
+  iceberg: '#4be3f5',
+  icebergFill: '#10363f',
+  cross: '#a1a1aa',
   /** The `?debug` event spans. */
   debug: '#8ab4ff',
   /** The `?debug` level-reaction spans. */

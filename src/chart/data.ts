@@ -6,10 +6,13 @@ import {
   DEFAULT_EMA_PERIOD,
   ema,
   findZones,
+  groupBubbles,
   nearestZones,
   openingRangeHigh,
   vwapBySecond,
   type Bar,
+  type Bubble,
+  type MarkerLayout,
   type OpeningRangeHigh,
   type Revealed,
   type ShownZone,
@@ -48,6 +51,9 @@ export interface ChartData {
    * `?debug`, each also has its strength.
    */
   zones: (ShownZone & { strength?: LevelReaction['strength'] })[];
+  /** The large-order markers so far; empty with NL3 Order Flow off. */
+  bubbles: Bubble[];
+  markerLayout: MarkerLayout;
   /** The answer key, for `?debug` only: empty otherwise. */
   events: PlacedSpan[];
   /** What price did at levels so far, also for `?debug` only. */
@@ -148,6 +154,8 @@ export interface ChartDataOptions {
   debug?: boolean;
   /** Show the time left in the current bar. */
   countdown?: boolean;
+  /** How to lay out the large-order markers; none if not given. */
+  markers?: MarkerLayout | null;
 }
 
 const zoneMemo = new WeakMap<BarCache, { bars: number; zones: Zone[] }>();
@@ -178,6 +186,7 @@ export function chartData(
     emaPeriod = DEFAULT_EMA_PERIOD,
     countdown = false,
     debug = false,
+    markers = null,
   }: ChartDataOptions = {},
 ): ChartData {
   // A negative second means nothing of that day is revealed yet: history only.
@@ -217,6 +226,8 @@ export function chartData(
     events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
     reactions: debug ? placeReactions(session.reactions, bars, upTo, timeframe * 60) : [],
     forming: open,
+    bubbles: markers ? groupBubbles(session.l3, session.icebergs, upTo, timeframe, markers) : [],
+    markerLayout: markers ?? 'atPrice',
     strip: buildStrip(bars),
     symbol: config.symbol,
     name: config.name,

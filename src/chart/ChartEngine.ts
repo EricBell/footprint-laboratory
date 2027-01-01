@@ -7,9 +7,11 @@ import {
   type FootprintSettings,
   type TickMultiplier,
 } from '../analytics';
+import { bubbleAt, type BubbleRect } from './bubbles';
 import type { ChartData } from './data';
 import {
   drawAxes,
+  drawBubbles,
   drawCandles,
   drawCells,
   drawEvents,
@@ -57,6 +59,8 @@ const ZOOM_STEP = 1.25;
 const SCROLL_SHARE = 0.2;
 /** A plot drag this far sideways stops following the newest bar. */
 const FOLLOW_BREAK_PX = 4;
+/** A press that moves less than this is a click. */
+const CLICK_PX = 4;
 
 /** What the chrome around the chart needs to hear about. */
 export interface ChartEvents {
@@ -65,6 +69,8 @@ export interface ChartEvents {
   onAutoFit?: (on: boolean) => void;
   /** With the Auto multiplier: the rows that now fit. The data should follow. */
   onTickMult?: (mult: TickMultiplier) => void;
+  /** A click: on a marker, or (null) anywhere else. */
+  onBubble?: (click: { key: string; x: number; y: number } | null) => void;
 }
 
 type DragTarget = 'plot' | 'priceAxis' | 'timeAxis';
@@ -88,7 +94,16 @@ export class ChartEngine {
   private frameRequest = 0;
   /** Null while auto-fit is on. */
   private manualRange: PriceRange | null = null;
-  private drag: { target: DragTarget; x: number; y: number; sideways: number } | null = null;
+  private drag: {
+    target: DragTarget;
+    x: number;
+    y: number;
+    sideways: number;
+    travel: number;
+  } | null = null;
+  /** Where the markers were last drawn, in device pixels. */
+  private bubbles: BubbleRect[] = [];
+  private selected: string | null = null;
   /** True while the view moves along with the newest bar (the Live button). */
   private follow = true;
   /** Where the pointer is over the canvas, so hover follows bars that move under it. */
@@ -119,6 +134,7 @@ export class ChartEngine {
     canvas.addEventListener('pointerdown', (e) => this.onPointerDown(e), { signal });
     canvas.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal });
     canvas.addEventListener('pointerleave', () => this.onPointerLeave(), { signal });
+    canvas.addEventListener('pointerup', (e) => this.onClick(e), { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       canvas.addEventListener(type, () => this.endDrag(), { signal });
     }
@@ -157,6 +173,13 @@ export class ChartEngine {
     this.settings = settings;
     this.zones = null;
     this.showStrip = showStrip;
+    this.requestRender();
+  }
+
+  /** Rings the marker whose orders are open. */
+  selectBubble(key: string | null): void {
+    if (key === this.selected) return;
+    this.selected = key;
     this.requestRender();
   }
 
@@ -293,7 +316,7 @@ export class ChartEngine {
   private onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     const target = this.targetAt(e);
-    this.drag = { target, x: e.clientX, y: e.clientY, sideways: 0 };
+    this.drag = { target, x: e.clientX, y: e.clientY, sideways: 0, travel: 0 };
     this.canvas.setPointerCapture(e.pointerId);
     this.canvas.style.cursor = target === 'plot' ? 'grabbing' : HOVER_CURSOR[target];
   }
@@ -303,13 +326,16 @@ export class ChartEngine {
     this.pointerX = e.offsetX;
     this.hoverAtPointer();
     if (!drag) {
-      this.canvas.style.cursor = HOVER_CURSOR[this.targetAt(e)];
+      const target = this.targetAt(e);
+      this.canvas.style.cursor =
+        target === 'plot' && this.bubbleUnder(e) ? 'pointer' : HOVER_CURSOR[target];
       return;
     }
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     drag.x = e.clientX;
     drag.y = e.clientY;
+    drag.travel += Math.abs(dx) + Math.abs(dy);
     if (drag.target === 'timeAxis') {
       this.rescale(stretchTime(this.view, dx, this.plotWidth));
       return;
@@ -334,6 +360,18 @@ export class ChartEngine {
     else this.update(pan(this.view, dx));
   }
 
+  private bubbleUnder(e: MouseEvent) {
+    if (e.offsetY >= this.plotCssHeight) return null;
+    return bubbleAt(this.bubbles, e.offsetX * this.dpr, e.offsetY * this.dpr);
+  }
+
+  private onClick(e: PointerEvent): void {
+    const { drag } = this;
+    if (!drag || drag.target !== 'plot' || drag.travel >= CLICK_PX) return;
+    const bubble = this.bubbleUnder(e);
+    this.events.onBubble?.(bubble && { key: bubble.key, x: e.offsetX, y: e.offsetY });
+  }
+
   private onDoubleClick(e: MouseEvent): void {
     const target = this.targetAt(e);
     if (target === 'timeAxis') this.rescale(resetBarWidth(this.view, this.plotWidth));
@@ -356,6 +394,7 @@ export class ChartEngine {
     const { ctx, canvas } = this;
     ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    this.bubbles = [];
     const frame = this.frame();
     if (!frame) return;
     ctx.save();
@@ -370,6 +409,7 @@ export class ChartEngine {
     this.zones ??= placeZones(frame.data, frame.settings);
     drawZones(frame, this.zones);
     drawOverlays(frame, this.lines);
+    this.bubbles = drawBubbles(frame, frame.data.markerLayout, this.selected);
     drawEvents(frame);
     ctx.restore();
     drawAxes(frame);

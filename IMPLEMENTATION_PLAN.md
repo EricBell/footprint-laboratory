@@ -420,7 +420,7 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | 15 Support / resistance ★ | #43 | Done |
 | 16 Market events | #46 | Done |
 | 17 L3 generation | #64 | Done |
-| 18 Bubbles + dialogs ★ | — | Not started |
+| 18 Bubbles + dialogs ★ | #67 | Done |
 | 19 Trading core | — | Not started |
 | 20 Trading UI + persistence ★ | — | Not started |
 | 21 Drills | — | Not started |

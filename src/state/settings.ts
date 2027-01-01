@@ -37,7 +37,7 @@ export const DEFAULT_INDICATORS: Readonly<IndicatorSettings> = Object.freeze({
 });
 
 export interface LayerSettings {
-  /** NL3 Order Flow bubbles (drawn from chunk 18). */
+  /** NL3 Order Flow bubbles. */
   orderFlow: boolean;
   markerLayout: MarkerLayout;
   /** The Vol / Delta strip under the chart. */
