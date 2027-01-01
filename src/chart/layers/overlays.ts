@@ -75,9 +75,12 @@ function drawHorizontals(f: Frame): void {
           ),
         ]
       : []),
-    ...levels.map(({ price, side }) =>
-      line(price, `${side.toUpperCase()} · ${formatPrice(price, tickSize)}`, theme.level),
-    ),
+    ...levels.map(({ price, side, hits, strength }) => {
+      const label = `${side.toUpperCase()} · ${formatPrice(price, tickSize)}`;
+      // Only `?debug` gives a strength.
+      const note = strength && ` · ${hits}× ${strength === 'major' ? 'MAJOR' : 'minor'}`;
+      return line(price, label + (note ?? ''), theme.level);
+    }),
   ].filter(({ y }) => y >= 0 && y <= f.plotHeight);
 
   const { ctx, dpr } = f;

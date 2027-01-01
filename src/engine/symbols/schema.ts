@@ -18,6 +18,51 @@ const intRange = z
   .tuple([positiveInt, positiveInt])
   .refine(([lo, hi]) => lo <= hi, { message: 'first value must be <= second value' });
 
+/** A whole number in `[min, max]`, rejected with the rule spelled out. */
+const whole = (min: number, max: number) => {
+  const error = `must be a whole number from ${min} to ${max}`;
+  return z.number({ error }).int({ error }).min(min, { error }).max(max, { error });
+};
+
+/** How a level of one strength behaves when price reaches it. */
+const reaction = z
+  .object({
+    hits: whole(2, 20),
+    holdPct: whole(0, 100),
+    falseBreakPct: whole(0, 100),
+    breakoutPct: whole(0, 100),
+  })
+  .strict()
+  .superRefine((r, ctx) => {
+    const total = r.holdPct + r.falseBreakPct + r.breakoutPct;
+    if (total !== 100) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `holdPct + falseBreakPct + breakoutPct must be exactly 100 (is ${total})`,
+      });
+    }
+  });
+
+const levelReactions = z
+  .object({ minor: reaction, major: reaction })
+  .strict()
+  .superRefine(({ minor, major }, ctx) => {
+    if (major.hits <= minor.hits) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['major', 'hits'],
+        message: `must be more than minor.hits (${minor.hits})`,
+      });
+    }
+    if (major.breakoutPct >= minor.breakoutPct) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['major', 'breakoutPct'],
+        message: `must be lower than minor.breakoutPct (${minor.breakoutPct}): a major level is harder to break`,
+      });
+    }
+  });
+
 export const SymbolConfigSchema = z
   .object({
     symbol: z
@@ -76,6 +121,9 @@ export const SymbolConfigSchema = z
       .describe('Ticks within which price counts as touching a S/R level. Default 2 ($0.02).'),
     reversalTicks: positiveInt.describe(
       'Ticks price must move away from a turn for it to count as a S/R hit (HANDOFF §6.3).',
+    ),
+    levelReactions: levelReactions.describe(
+      'S/R levels: hits that make a level minor or major, and how often each holds, false-breaks or breaks out.',
     ),
     defaultTickMultiplier: z
       .number()

@@ -18,10 +18,10 @@ export interface ScriptContext {
   recentLow: Tick;
 }
 
-type Flow = Pick<Second, 'volume' | 'ask'> & Partial<Pick<Second, 'min' | 'max' | 'level'>>;
+export type Flow = Pick<Second, 'volume' | 'ask'> & Partial<Pick<Second, 'min' | 'max' | 'level'>>;
 
 /** Builds a script's seconds, one leg at a time. */
-class Path {
+export class Path {
   readonly seconds: Second[] = [];
 
   constructor(
@@ -66,10 +66,10 @@ class Path {
 }
 
 /** Share bought by aggressive buyers when `buyers` (1) or sellers (-1) lead. */
-const lean = (side: 1 | -1, share: number) => (side === 1 ? share : 1 - share);
+export const lean = (side: 1 | -1, share: number) => (side === 1 ? share : 1 - share);
 
 /** `a` and `b` in either order. */
-const band = (a: Tick, b: Tick): [Tick, Tick] => [Math.min(a, b), Math.max(a, b)];
+export const band = (a: Tick, b: Tick): [Tick, Tick] => [Math.min(a, b), Math.max(a, b)];
 
 /** Aggressors hit one price hard and it doesn't give; then price turns on them. */
 function absorption({ rng, d, from }: ScriptContext): Script {

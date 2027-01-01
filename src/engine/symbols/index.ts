@@ -1,7 +1,8 @@
 /**
  * Symbol registry (HANDOFF §12). Every `symbols/*.json` is picked up
- * automatically, validated, and exposed by ticker. A bad file fails at
- * startup with a message naming the file and the fields at fault.
+ * automatically, validated, and exposed by ticker. A bad file fails when the
+ * first session is loaded, with a message naming the file and the fields at
+ * fault, which the app shows.
  *
  * No other module may branch on a symbol name: anything symbol-specific
  * belongs in its JSON file.
@@ -32,16 +33,17 @@ function buildRegistry(): ReadonlyMap<string, SymbolConfig> {
   return map;
 }
 
-const registry = buildRegistry();
+let built: ReadonlyMap<string, SymbolConfig> | null = null;
+const registry = () => (built ??= buildRegistry());
 
 /** All configured tickers, sorted. */
 export function listSymbols(): string[] {
-  return [...registry.keys()].sort();
+  return [...registry().keys()].sort();
 }
 
 /** The validated settings for a ticker. Throws if it isn't configured. */
 export function getSymbolConfig(symbol: string): SymbolConfig {
-  const config = registry.get(symbol.toUpperCase());
+  const config = registry().get(symbol.toUpperCase());
   if (!config) {
     throw new Error(
       `Unknown symbol "${symbol}". Configured: ${listSymbols().join(', ') || 'none'}`,

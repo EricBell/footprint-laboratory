@@ -5,15 +5,16 @@
  * The data is a function of (seed, symbol settings, GENERATOR_VERSION) only.
  * `playDate` just labels the days.
  */
+import { SwingTracker, findLevels, type LevelBar } from '../levels';
 import { toTicks, type Tick } from '../price';
-import { substream } from '../rng';
+import { substream, type Rng } from '../rng';
 import type { SymbolConfig } from '../symbols/schema';
 import { TapeBuilder, type Tape } from '../tape';
 import { RTH_SECONDS, sessionDates } from '../time';
 import { GENERATOR_VERSION } from '../version';
-import type { MarketEvent } from './events';
-import { addDayFlow } from './flow';
-import { dailyMoveTicks, pricePath, type PlacedEvent } from './pricePath';
+import type { LevelReaction, MarketEvent } from './events';
+import { addDayFlow, volumeScale } from './flow';
+import { dailyMoveTicks, pricePath, type KnownLevels, type PlacedEvent } from './pricePath';
 
 export const HISTORY_DAYS = 5;
 /** Overnight gap (standard deviation) as a fraction of the daily move. */
@@ -37,6 +38,8 @@ export interface SessionData {
   tape: Tape;
   /** The hidden answer key (R26), oldest first. The chart never shows it. */
   events: MarketEvent[];
+  /** What price did at support and resistance, oldest first. Hidden like the events. */
+  reactions: LevelReaction[];
 }
 
 export function generateSession(seed: number, config: SymbolConfig, playDate: string): SessionData {
@@ -44,31 +47,74 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
   const days: SessionDay[] = [];
   let previousClose: Tick | null = null;
   const placed: { day: number; event: PlacedEvent }[] = [];
+  const reactions: LevelReaction[] = [];
+  // The same 1-minute bars and levels the chart works out from the tape.
+  const swings = new SwingTracker(config.reversalTicks);
+  let known: KnownLevels = { levels: [], knownAt: { day: -HISTORY_DAYS, sec: 0 } };
   sessionDates(playDate, HISTORY_DAYS).forEach((date, i) => {
     const dayIndex = i - HISTORY_DAYS;
-    const priceRng = substream(seed, `price/day${dayIndex}`);
+    // A day's price stream, after its overnight gap is drawn. Asked for twice,
+    // it gives the same numbers.
+    const priceStream = () => {
+      const rng = substream(seed, `price/day${dayIndex}`);
+      return { rng, gap: previousClose === null ? 0 : rng.normal() };
+    };
+    const first = priceStream();
     const open: Tick =
       previousClose === null
         ? toTicks(config.startPrice, config.tickSize)
-        : previousClose +
-          Math.round(priceRng.normal() * dailyMoveTicks(config, previousClose) * GAP_SHARE);
-    const path = pricePath(
-      config,
-      open,
-      priceRng,
-      substream(seed, `plan/day${dayIndex}`),
-      substream(seed, `events/day${dayIndex}`),
-    );
-    placed.push(...path.events.map((event) => ({ day: dayIndex, event })));
+        : previousClose + Math.round(first.gap * dailyMoveTicks(config, previousClose) * GAP_SHARE);
+    const walk = (priceRng: Rng, reacting?: Parameters<typeof pricePath>[5]) =>
+      pricePath(
+        config,
+        open,
+        priceRng,
+        substream(seed, `plan/day${dayIndex}`),
+        substream(seed, `events/day${dayIndex}`),
+        reacting,
+      );
+    // Both walks draw the same numbers until a level is reached.
+    const scale = volumeScale(config, walk(first.rng));
+    const path = walk(priceStream().rng, {
+      dayIndex,
+      rng: substream(seed, `levels/day${dayIndex}`),
+      known: () => known,
+    });
     builder.startDay(dayIndex);
+    let minute: LevelBar | null = null;
     addDayFlow(
       builder,
       config,
       path,
+      scale,
       substream(seed, `flow/day${dayIndex}`),
       substream(seed, `pressure/day${dayIndex}`),
       substream(seed, `finished/day${dayIndex}`),
+      (sec, price, levels) => {
+        if (levels.length > 0) {
+          minute ??= { open: price, high: -Infinity, low: Infinity, close: price, volume: 0 };
+          minute.close = price;
+          for (const level of levels) {
+            minute.high = Math.max(minute.high, level.price);
+            minute.low = Math.min(minute.low, level.price);
+            minute.volume += level.shares;
+          }
+        }
+        if (sec % 60 !== 59 || !minute) return;
+        swings.push(minute);
+        minute = null;
+        known = {
+          levels: findLevels(
+            swings.turns,
+            config.levelHitTolerance,
+            config.levelReactions.minor.hits,
+          ),
+          knownAt: { day: dayIndex, sec },
+        };
+      },
     );
+    placed.push(...path.events.map((event) => ({ day: dayIndex, event })));
+    reactions.push(...path.reactions);
     const close = path.price[RTH_SECONDS - 1] as Tick;
     days.push({ dayIndex, date, open, close });
     previousClose = close;
@@ -76,6 +122,7 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
   const tape = builder.build();
   return {
     events: placed.map(({ day, event }, id) => logEvent(tape, id, day, event)),
+    reactions,
     seed,
     symbol: config.symbol,
     generatorVersion: GENERATOR_VERSION,

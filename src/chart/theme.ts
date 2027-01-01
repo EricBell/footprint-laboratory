@@ -30,6 +30,8 @@ export const theme = {
   level: '#26a69a',
   /** The `?debug` event spans. */
   debug: '#8ab4ff',
+  /** The `?debug` level-reaction spans. */
+  debugLevel: '#ffb86b',
   watermark: 'rgba(255, 255, 255, 0.05)',
   font: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } as const;

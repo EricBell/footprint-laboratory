@@ -45,3 +45,22 @@ export interface Script {
   /** Numbers only the script knows, added to the event's facts. */
   facts: Record<string, number>;
 }
+
+export type LevelStrength = 'minor' | 'major';
+export type ReactionOutcome = 'hold' | 'false_break' | 'breakout';
+
+/** What price did when it reached a support or resistance level (hidden, like events). */
+export interface LevelReaction {
+  day: number;
+  startSec: number;
+  endSec: number;
+  /** The level's price, and its hits when price got there. */
+  price: Tick;
+  hits: number;
+  strength: LevelStrength;
+  outcome: ReactionOutcome;
+  /** The way price was going when it reached the level: up into resistance. */
+  approach: 'up' | 'down';
+  /** The last closed 1-minute bar the level was worked out from. */
+  knownAt: { day: number; sec: number };
+}
