@@ -25,6 +25,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Chunk 18: Bubbles and order dialogs | #67 |
 | Chunk 19: Trading core, 0DTE options | #69 |
 | Chunk 20: Trading UI and persistence | #71 |
+| Flatten button | #72 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
 | App version 1.0.0, shown in the session panel | #57 |
@@ -60,6 +61,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 - **As built (chunk 20):**
   - `state/trading.ts` owns the account and each run's broker (subscribed through `playback.onRun`), publishes a copy for drawing and saves it after every batch and action (key `trading`). A run ending by Stop or a session load closes positions; ones left open by a reload are booked at the last saved quote on the next load, and the browser warns first.
   - `ui/lab/TradeWindow.tsx` is the floating window (chain and ticket, positions, history, account with backup); `TradeSummary` sits in the sidebar. `chart/trades.ts` puts entries, exits, stops, targets and strikes on the chart.
+  - Flatten (a position) and Flatten all close at market; they are on the Positions tab and in the sidebar.
   - Reset, import and wipe need the session stopped.
 - **As built (chunk 19):**
   - `trading/pricing.ts`: 0DTE chain and quotes (Black-Scholes, no rates), settings in `options` in `spy.json`. Premiums and money are whole cents.

@@ -11,7 +11,7 @@ import { tone } from './TradeSummary';
 const premium = (cents: number) => (Math.abs(cents) / 100).toFixed(2);
 
 function PositionCard({ position, config }: { position: PositionView; config: SymbolConfig }) {
-  const { live, close, setExits } = useTradingStore();
+  const { live, close, setExits, flatten } = useTradingStore();
   const [count, setCount] = useState('');
   const [limit, setLimit] = useState('');
   // The boxes show what is set until they are edited.
@@ -33,6 +33,9 @@ function PositionCard({ position, config }: { position: PositionView; config: Sy
           {premium(position.entry)} → {premium(position.value)}
         </span>
         <b className={tone(position.pnl)}>{formatMoney(position.pnl, true)}</b>
+        <button type="button" disabled={!live} onClick={() => flatten(position.id)}>
+          Flatten
+        </button>
       </div>
       <div className="fields">
         <ExitField
@@ -104,11 +107,16 @@ const describeOrder = (config: SymbolConfig, o: Order) =>
 
 export function PositionsTab() {
   const symbol = useSessionStore((s) => s.symbol);
-  const { positions, working, cancel } = useTradingStore();
+  const { positions, working, cancel, live, flattenAll } = useTradingStore();
   const config = getSymbolConfig(symbol);
   return (
     <>
       {positions.length === 0 && <p>No open positions.</p>}
+      {(positions.length > 0 || working.length > 0) && (
+        <button type="button" disabled={!live} onClick={flattenAll}>
+          Flatten all
+        </button>
+      )}
       <ul className="cards">
         {positions.map((p) => (
           <PositionCard key={p.id} position={p} config={config} />

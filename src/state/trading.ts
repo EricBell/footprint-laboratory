@@ -68,6 +68,9 @@ export interface TradingState extends TradingView {
   open(legs: Leg[], contracts: number, options: { limit?: Cents } & Exits): boolean;
   close(positionId: number, options: { contracts?: number; limit?: Cents }): void;
   cancel(orderId: number): void;
+  /** Closes a position at market, and cancels what else would close it. */
+  flatten(positionId: number): void;
+  flattenAll(): void;
   setExits(positionId: number, exits: Exits): void;
   /** Starts over with this balance. Not while a session is playing. */
   reset(startingBalance: Cents): void;
@@ -258,6 +261,8 @@ export function createTradingStore(
         }),
       close: (id, options) => void act((b) => void b.close(id, options)),
       cancel: (id) => void act((b) => b.cancel(id)),
+      flatten: (id) => void act((b) => b.flatten(id)),
+      flattenAll: () => void act((b) => b.flattenAll()),
       setExits: (id, exits) => void act((b) => b.setExits(id, exits)),
 
       reset(startingBalance) {

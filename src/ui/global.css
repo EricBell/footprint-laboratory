@@ -729,6 +729,7 @@ button.tag {
   font-size: 0.75rem;
 }
 .trade-summary div {
+  align-items: center;
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;

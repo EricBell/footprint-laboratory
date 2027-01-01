@@ -222,6 +222,33 @@ export class Broker implements Subscriber {
     if (order?.status === 'working') order.status = 'cancelled';
   }
 
+  /**
+   * Gets out of a position at market, both legs of a vertical together. Its
+   * stop, target and other closing orders are cancelled.
+   */
+  flatten(positionId: number): void {
+    this.checkTime();
+    const position = this.position(positionId);
+    position.stop = undefined;
+    position.target = undefined;
+    const closing = this.orders.filter(
+      (o) => o.status === 'working' && o.positionId === positionId,
+    );
+    // Already on its way out: a second click must not put the fill off.
+    if (closing.some((o) => o.limit === undefined && o.contracts === position.contracts)) return;
+    for (const order of closing) order.status = 'cancelled';
+    this.close(positionId);
+  }
+
+  /** Flattens every position and cancels every working order. */
+  flattenAll(): void {
+    this.checkTime();
+    for (const order of this.orders) {
+      if (order.action === 'open') this.cancel(order.id);
+    }
+    for (const position of this.positions) this.flatten(position.id);
+  }
+
   /** Replaces a position's stop and target; leave one out to remove it. */
   setExits(positionId: number, exits: Exits): void {
     this.checkTime();
