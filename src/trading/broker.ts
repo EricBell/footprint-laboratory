@@ -10,7 +10,13 @@
  */
 import { RTH_LAST_SEC, type SymbolConfig, type Tape, type Tick } from '../engine';
 import type { Subscriber } from '../playback';
-import { CONTRACT_SIZE, type Account, type CloseReason } from './account';
+import {
+  CONTRACT_SIZE,
+  type Account,
+  type CloseReason,
+  type SavedPosition,
+  type Trade,
+} from './account';
 import {
   intrinsic,
   netQuote,
@@ -89,6 +95,8 @@ const sameLegs = (a: readonly Leg[], b: readonly Leg[]) =>
 export class Broker implements Subscriber {
   readonly orders: Order[] = [];
   positions: Position[] = [];
+  /** This run's trades; they are in the account too. */
+  readonly closed: Trade[] = [];
   /** The last second processed; -1 before the start. */
   private sec = -1;
   private nextId = 1;
@@ -99,7 +107,23 @@ export class Broker implements Subscriber {
     private readonly config: SymbolConfig,
     readonly account: Account,
     private readonly day = 0,
+    private readonly session?: number,
   ) {}
+
+  /** What to save so that a reload can't lose a position. */
+  saved(): SavedPosition[] {
+    return this.positions.map((p) => ({
+      legs: p.legs,
+      contracts: p.contracts,
+      entry: p.entry,
+      openedSec: p.openedSec,
+      entryUnderlying: p.entryUnderlying,
+      session: this.session,
+      value: this.quote(p.legs).bid,
+      underlying: this.underlying,
+      sec: Math.max(0, this.sec),
+    }));
+  }
 
   /** The underlying's last price; before the start, the day before's close. */
   get underlying(): Tick {
@@ -304,7 +328,8 @@ export class Broker implements Subscriber {
     // Nothing is charged to settle at expiry.
     const closing = reason === 'expiry' ? 0 : fees;
     this.account.cash += exit * CONTRACT_SIZE * contracts - closing;
-    this.account.trades.push({
+    const trade: Trade = {
+      session: this.session,
       legs: position.legs,
       contracts,
       entry: position.entry,
@@ -315,7 +340,9 @@ export class Broker implements Subscriber {
       entryUnderlying: position.entryUnderlying,
       exitUnderlying: this.underlying,
       reason,
-    });
+    };
+    this.account.trades.push(trade);
+    this.closed.push(trade);
     position.contracts -= contracts;
     if (position.contracts > 0) return;
     this.positions = this.positions.filter((p) => p !== position);
@@ -391,7 +418,7 @@ export class Broker implements Subscriber {
   }
 
   /** Cash needed to open: the debit, or a credit spread's largest loss. */
-  private cost(legs: readonly Leg[], contracts: number, price: Cents): Cents {
+  cost(legs: readonly Leg[], contracts: number, price: Cents): Cents {
     const perShare = price >= 0 ? price : this.width(legs) + price;
     return perShare * CONTRACT_SIZE * contracts + this.fees(legs, contracts);
   }

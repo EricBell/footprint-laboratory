@@ -126,3 +126,26 @@ export function netQuote(
   }
   return { bid, ask };
 }
+
+/** 1 if the position gains when the underlying rises, -1 if when it falls. */
+export function bias(legs: readonly Leg[]): 1 | -1 {
+  const [a, b] = legs as [Leg, Leg?];
+  if (!b) return a.type === 'call' ? 1 : -1;
+  const [long, short] = a.side === 1 ? [a, b] : [b, a];
+  return long.strike < short.strike ? 1 : -1;
+}
+
+/** True for a vertical that receives money when opened. */
+export function isCredit(legs: readonly Leg[]): boolean {
+  if (legs.length < 2) return false;
+  // Calls are cheaper at higher strikes and puts at lower ones.
+  return bias(legs) !== (legs[0]?.type === 'call' ? 1 : -1);
+}
+
+/** `737 C`, or `735/737 C` with the bought strike first. */
+export function describeLegs(config: SymbolConfig, legs: readonly Leg[]): string {
+  const strikes = [...legs]
+    .sort((a, b) => b.side - a.side)
+    .map((leg) => toCents(config, leg.strike) / 100);
+  return `${strikes.join('/')} ${legs[0]?.type === 'call' ? 'C' : 'P'}`;
+}

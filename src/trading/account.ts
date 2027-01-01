@@ -22,6 +22,22 @@ export interface Trade {
   entryUnderlying: Tick;
   exitUnderlying: Tick;
   reason: CloseReason;
+  /** The session number it was traded in. */
+  session?: number;
+}
+
+/** An open position as last saved, in case the page goes away. */
+export interface SavedPosition {
+  legs: Leg[];
+  contracts: number;
+  entry: number;
+  openedSec: number;
+  entryUnderlying: Tick;
+  session?: number;
+  /** What it would fetch, per share, and when that was. */
+  value: Cents;
+  underlying: Tick;
+  sec: number;
 }
 
 export interface Account {
@@ -48,4 +64,20 @@ export function createAccount(
 /** Back to the starting balance with no history. */
 export function resetAccount(account: Account, startingBalance = account.startingBalance): void {
   Object.assign(account, createAccount(startingBalance, account.commission));
+}
+
+/** Books positions left open by a reload as closed at their last saved quote. */
+export function closeSaved(account: Account, saved: readonly SavedPosition[]): void {
+  for (const { value, underlying, sec, ...p } of saved) {
+    const fees = account.commission * p.legs.length * p.contracts;
+    account.cash += value * CONTRACT_SIZE * p.contracts - fees;
+    account.trades.push({
+      ...p,
+      exit: value,
+      pnl: Math.round((value - p.entry) * CONTRACT_SIZE * p.contracts) - 2 * fees,
+      closedSec: sec,
+      exitUnderlying: underlying,
+      reason: 'session_end',
+    });
+  }
 }

@@ -9,6 +9,7 @@ import {
 } from '../analytics';
 import { bubbleAt, type BubbleRect } from './bubbles';
 import type { ChartData } from './data';
+import type { TradeOverlay } from './trades';
 import {
   drawAxes,
   drawBubbles,
@@ -18,6 +19,7 @@ import {
   drawGrid,
   drawOverlays,
   drawStrip,
+  drawTrades,
   drawVolumeBars,
   drawWatermark,
   drawZones,
@@ -104,6 +106,7 @@ export class ChartEngine {
   /** Where the markers were last drawn, in device pixels. */
   private bubbles: BubbleRect[] = [];
   private selected: string | null = null;
+  private trades: TradeOverlay = { marks: [], lines: [] };
   /** True while the view moves along with the newest bar (the Live button). */
   private follow = true;
   /** Where the pointer is over the canvas, so hover follows bars that move under it. */
@@ -173,6 +176,11 @@ export class ChartEngine {
     this.settings = settings;
     this.zones = null;
     this.showStrip = showStrip;
+    this.requestRender();
+  }
+
+  setTrades(trades: TradeOverlay): void {
+    this.trades = trades;
     this.requestRender();
   }
 
@@ -410,6 +418,7 @@ export class ChartEngine {
     drawZones(frame, this.zones);
     drawOverlays(frame, this.lines);
     this.bubbles = drawBubbles(frame, frame.data.markerLayout, this.selected);
+    drawTrades(frame, this.trades);
     drawEvents(frame);
     ctx.restore();
     drawAxes(frame);

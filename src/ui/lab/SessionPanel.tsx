@@ -4,6 +4,7 @@ import { GENERATOR_VERSION, MAX_SEED, isValidSeed } from '../../engine';
 import { version as APP_VERSION } from '../../../package.json';
 import { SPEEDS, type Speed } from '../../playback';
 import { usePlaybackStore, useSessionStore } from '../../state';
+import { TradeSummary } from './TradeSummary';
 
 /** "New" picks from a range that is easy to write down. */
 const randomSeed = () => 1 + Math.floor(Math.random() * 999_999);
@@ -106,6 +107,7 @@ export function SessionPanel() {
         </select>
       </label>
       {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
+      <TradeSummary />
       <div className="versions">
         <span title="App version">app {APP_VERSION}</span>
         <span title="Market generator version">gen {GENERATOR_VERSION}</span>

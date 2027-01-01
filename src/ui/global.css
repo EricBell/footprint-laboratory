@@ -720,3 +720,164 @@ button.tag {
   font-size: 11px;
   white-space: nowrap;
 }
+
+/* Trading: the sidebar summary and the floating window (chunk 20). */
+.trade-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+}
+.trade-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.trade-window {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 30rem;
+  max-width: 100vw;
+  max-height: min(44rem, calc(100vh - 7rem));
+  font-size: 0.75rem;
+  background: #18181b;
+  border: 1px solid #3a3a44;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 60%);
+}
+.trade-window > * {
+  flex: none;
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+}
+.trade-window header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  border-bottom: 1px solid #2a2a31;
+}
+.trade-window h2,
+.trade-window h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.trade-window button,
+.trade-window input,
+.trade-window select,
+.trade-window .file {
+  font: inherit;
+  color: inherit;
+  background: #101013;
+  border: 1px solid #2a2a31;
+  border-radius: 5px;
+  padding: 0.15rem 0.4rem;
+}
+.trade-window button {
+  cursor: pointer;
+}
+.trade-window button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.trade-window button[aria-pressed='true'] {
+  border-color: #4be3f5;
+  color: #4be3f5;
+  opacity: 1;
+}
+.trade-money {
+  display: flex;
+  justify-content: space-between;
+}
+.trade-money dt {
+  color: var(--muted);
+}
+.trade-money dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trade-window nav {
+  display: flex;
+  gap: 0.3rem;
+}
+.trade-window .trade-body {
+  flex: 0 1 auto;
+  overflow-y: auto;
+}
+.trade-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.chain,
+.history {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chain td,
+.chain th {
+  padding: 1px 3px;
+  text-align: center;
+}
+.chain button {
+  width: 100%;
+  padding: 0 0.2rem;
+}
+.chain tr.below th {
+  background: #22222a;
+}
+.history td,
+.history th {
+  padding: 3px 4px;
+  border-bottom: 1px solid #2a2a31;
+}
+.history small {
+  display: block;
+  color: var(--muted);
+}
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.fields label > span {
+  display: flex;
+  gap: 0.2rem;
+}
+.fields input {
+  width: 5rem;
+}
+.fields .file input {
+  width: 13rem;
+  border: 0;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cards li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #2a2a31;
+}
+.ticket .send {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.35rem;
+  font-weight: 600;
+}

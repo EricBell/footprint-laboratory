@@ -1,9 +1,9 @@
 /** The TTG-style screen: the chrome around the canvas chart. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarCache, type TickMultiplier, type Timeframe } from '../analytics';
-import { ChartEngine, chartData } from '../chart';
+import { ChartEngine, chartData, tradeOverlay } from '../chart';
 import { RTH_LAST_SEC, RTH_SECONDS, formatPrice } from '../engine';
-import { usePlaybackStore, useSessionStore, useSettingsStore } from '../state';
+import { usePlaybackStore, useSessionStore, useSettingsStore, useTradingStore } from '../state';
 import {
   BottomBar,
   BubbleDialog,
@@ -87,6 +87,13 @@ export function ChartView() {
   useEffect(() => {
     void useSettingsStore.getState().hydrate();
   }, []);
+
+  const positions = useTradingStore((s) => s.positions);
+  const runTrades = useTradingStore((s) => s.runTrades);
+  const symbol = session?.symbol;
+  useEffect(() => {
+    if (symbol) engine.current?.setTrades(tradeOverlay(symbol, positions, runTrades));
+  }, [symbol, positions, runTrades]);
 
   // A marker that a new layout, timeframe or session no longer has just closes.
   const openBubble = data?.bubbles.find((b) => b.key === picked?.key) ?? null;

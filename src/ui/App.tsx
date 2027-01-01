@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { useSessionStore } from '../state';
+import { useSessionStore, useTradingStore } from '../state';
 import { ChartView } from './ChartView';
-import { SessionPanel } from './lab';
+import { SessionPanel, TradeWindow } from './lab';
 import { LoadingScreen } from './LoadingScreen';
 
 export function App() {
@@ -14,10 +14,24 @@ export function App() {
     if (state.status === 'idle') void load(state.seed);
   }, [load]);
 
+  useEffect(() => {
+    void useTradingStore.getState().hydrate();
+  }, []);
+
+  // Leaving with a position open books it at the last saved quote: ask first.
+  const holding = useTradingStore((s) => s.positions.length > 0);
+  useEffect(() => {
+    if (!holding) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [holding]);
+
   return (
     <main>
       <ChartView />
       <SessionPanel />
+      <TradeWindow />
       {(status === 'idle' || status === 'loading') && <LoadingScreen seed={seed} />}
     </main>
   );
