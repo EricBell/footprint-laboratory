@@ -93,3 +93,15 @@ for (const orders of groups.values()) {
       `${price(first.price)}  ${(main + mixed).padEnd(12)} x${String(orders.length).padEnd(3)} ${shares.toLocaleString('en-US')}`,
   );
 }
+
+console.log(
+  '\nIceberg orders today (start, end, side, limit, total = executed + visible + hidden + cancelled)',
+);
+const n = (shares) => shares.toLocaleString('en-US');
+for (const o of session.icebergs.filter((i) => i.day === 0)) {
+  console.log(
+    `  ${engine.secToClock(o.startSec)}-${engine.secToClock(o.endSec)}  ${o.side.padEnd(4)} ` +
+      `${price(o.price)}  ${n(o.total)} = ${n(o.executed)} + ${n(o.visible)} + ${n(o.hidden)} + ${n(o.cancelled)}  ` +
+      `${o.ending}${o.eventId === undefined ? '  (zone)' : ''}`,
+  );
+}

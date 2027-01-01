@@ -33,7 +33,7 @@ describe('SPY', () => {
     expect(toTicks(spy.startPrice, spy.tickSize)).toBe(73850);
     expect(spy.intradayVolumeCurve).toHaveLength(26);
     expect(spy.institutional.clipSizes).toEqual([500, 600]);
-    expect(spy.iceberg.clipSize).toBe(2000);
+    expect(spy.iceberg.totalPctAdv).toEqual([0.1, 0.5]);
     expect(spy.defaultTickMultiplier).toBe(2);
   });
 

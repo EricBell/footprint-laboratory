@@ -4,6 +4,19 @@ import type { Tick } from '../../price';
 export const EVENT_TYPES = ['absorption', 'exhaustion', 'iceberg_defense', 'breakout'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
+export type IcebergEnding = 'filled' | 'cancelled' | 'resting';
+
+/** Where a scripted stretch has a resting iceberg order. Offsets are into its seconds. */
+export interface ScriptIceberg {
+  /** The resting order's side: a buy is filled by sellers. */
+  side: 'buy' | 'sell';
+  price: Tick;
+  ending: IcebergEnding;
+  /** First second it can be filled, and the last before price goes through or it is pulled. */
+  start: number;
+  last: number;
+}
+
 export interface MarketEvent {
   id: number;
   day: number;
@@ -44,6 +57,7 @@ export interface Script {
   direction: 1 | -1;
   /** Numbers only the script knows, added to the event's facts. */
   facts: Record<string, number>;
+  iceberg?: ScriptIceberg;
 }
 
 export type LevelStrength = 'minor' | 'major';
@@ -65,4 +79,6 @@ export interface LevelReaction {
   approach: 'up' | 'down';
   /** The last closed 3-minute candle the zone was worked out from. */
   knownAt: { day: number; sec: number };
+  /** The resting order at the zone, if it has one. Seconds are of the day. */
+  iceberg?: ScriptIceberg;
 }

@@ -7,7 +7,14 @@
   "intradayVolumeCurve": [2.2, 1.6, 1.3],
   "printSize": { "min": 100, "mode": 50, "max": 5000 },
   "institutional": { "clipSizes": [500, 600], "ordersPerCluster": [20, 4] },
-  "iceberg": { "clipSize": 2000, "ordersRange": [15, 60] },
+  "iceberg": {
+    "totalPctAdv": [0.1, 0.5],
+    "visiblePctTotal": [1, 3],
+    "heldPct": 60,
+    "filledPct": 25,
+    "cancelledPct": 15,
+    "zoneReactionPct": 25
+  },
   "largeOrders": { "clustersPerHour": 4, "crossesPerHour": 2, "crossSize": [2000, 10000] },
   "levelHitTolerance": 2,
   "wickMinTicks": 5,

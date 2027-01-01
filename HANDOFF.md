@@ -55,8 +55,10 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - Overlapping zones: the one with most touches keeps its edges and takes the others' touches.
   - Symbol settings are read on first use, not at import, so a bad file shows on screen.
 - **As built (chunk 17):**
-  - `generator/l3.ts` runs after the tape is built, only at prices that traded, so prices, zones and reactions don't depend on it. Top-ups add under 1% volume.
-  - Institutional clusters: `largeOrders.clustersPerHour` outside scripted spans, plus 1–3 in each event and zone reaction. Icebergs only in iceberg defenses. Zone reactions get no icebergs, so a bubble can't hint that a zone will hold.
+  - `generator/l3.ts` runs after the tape is built, only at prices that traded, adding volume where short. Where price goes is decided in the scripts.
+  - Institutional clusters: `largeOrders.clustersPerHour` outside scripted spans, plus 1–3 in each event and zone reaction.
+  - Icebergs are resting limit orders, a simplified Nasdaq reserve order (Rule 4703(h)): `SessionData.icebergs` holds total, executed, visible, hidden, cancelled and ending; their fills are in `l3` under the order's side (a buy iceberg's shares are in the bid column). The queue ahead of each slice is estimated, as the tape has no order book. Settings: `iceberg` in `spy.json`.
+  - Iceberg defenses end held, filled or cancelled (60/25/15); filled or cancelled ones let price through, so the event's `direction` is then the break. A quarter of zone reactions have an iceberg, drawn without looking at the outcome; those reactions open the same way whatever happens next.
   - A cross is two records (buy and sell halves) with one `groupId`, always added volume.
   - Nothing shows on the chart until chunk 18; `npm run session -- <seed>` lists today's large orders.
 - **As built (chunk 13):**

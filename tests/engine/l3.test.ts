@@ -36,20 +36,25 @@ function groups(session: SessionData) {
   return [...map.values()];
 }
 
+/** The tape column holding an order's shares: a resting order is filled by the other side. */
+const columnOf = (o: L3Order) =>
+  (o.side === 'buy') === (o.kind !== 'iceberg') ? ('ask' as const) : ('bid' as const);
+
 const seconds = (orders: readonly L3Order[]) => orders.map((o) => Math.floor(o.ms / 1000));
 
 describe('large orders', () => {
-  it('never hold more shares than traded at their price, second and side', () => {
+  it('never hold more shares than traded against their price, second and side', () => {
     for (const session of sessions) {
       const tape = rows(session);
       const used = new Map<string, number>();
       for (const o of session.l3) {
         const key = `${o.day}:${Math.floor(o.ms / 1000)}:${o.price}`;
-        const total = (used.get(`${key}:${o.side}`) ?? 0) + o.size;
-        used.set(`${key}:${o.side}`, total);
+        const column = columnOf(o);
+        const total = (used.get(`${key}:${column}`) ?? 0) + o.size;
+        used.set(`${key}:${column}`, total);
         const row = tape.get(key);
         expect(row).toBeDefined();
-        expect(total).toBeLessThanOrEqual((o.side === 'buy' ? row?.ask : row?.bid) as number);
+        expect(total).toBeLessThanOrEqual(row?.[column] as number);
       }
     }
   });
@@ -76,29 +81,6 @@ describe('large orders', () => {
     const perHour = clusters.length / (sessions.length * 6 * 6.5);
     expect(perHour).toBeGreaterThan(5);
     expect(perHour).toBeLessThan(15);
-  });
-
-  it('refill icebergs with 2,000-share clips at the defended price', () => {
-    for (const session of sessions) {
-      const defenses = session.events.filter((e) => e.type === 'iceberg_defense');
-      const icebergs = groups(session).filter((g) => g[0]?.kind === 'iceberg');
-      expect(icebergs).toHaveLength(defenses.length);
-      for (const group of icebergs) {
-        const event = session.events[group[0]?.eventId as number];
-        expect(event?.type).toBe('iceberg_defense');
-        const side = event?.direction === 'up' ? 'sell' : 'buy';
-        const clips = group.filter((o) => o.side === side);
-        expect(clips.length).toBeGreaterThanOrEqual(15);
-        expect(clips.length).toBeLessThanOrEqual(60);
-        expect(clips.every((o) => o.size === 2000 && o.price === event?.price)).toBe(true);
-        // Refills follow each other within seconds, apart from price leaving and coming back.
-        const gaps = seconds(clips)
-          .slice(1)
-          .map((s, i) => s - (seconds(clips)[i] as number));
-        gaps.sort((a, b) => a - b);
-        expect(gaps[gaps.length >> 1]).toBeLessThanOrEqual(12);
-      }
-    }
   });
 
   it('adds the same to both sides with a cross, so delta is unchanged', () => {
@@ -148,5 +130,100 @@ describe('large orders', () => {
   ])('rejects %s', (_, bad, message) => {
     const largeOrders = { ...raw.largeOrders, ...bad };
     expect(() => parseSymbolConfig({ ...raw, largeOrders }, 'test.json')).toThrow(message);
+  });
+});
+
+describe('iceberg orders', () => {
+  const many = Array.from({ length: 30 }, (_, i) => generateSession(i + 1, spy, DATE));
+  const all = many.flatMap((session) => session.icebergs.map((order) => ({ session, order })));
+  const fills = (session: SessionData, id: number) =>
+    session.l3.filter((o) => o.kind === 'iceberg' && o.groupId === id);
+
+  it('keep executed, visible, hidden and cancelled adding up to the total', () => {
+    for (const { session, order } of all) {
+      const { total, executed, visible, hidden, cancelled, ending } = order;
+      expect(executed + visible + hidden + cancelled).toBe(total);
+      expect(fills(session, order.id).reduce((a, o) => a + o.size, 0)).toBe(executed);
+      if (ending === 'filled') expect(executed).toBe(total);
+      if (ending === 'cancelled') expect([visible, hidden]).toEqual([0, 0]);
+      if (ending === 'cancelled') expect(cancelled).toBeGreaterThan(0);
+      if (ending === 'resting') {
+        expect(cancelled).toBe(0);
+        expect(visible).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('are sized from the average daily volume, filled a slice at a time', () => {
+    for (const { session, order } of all) {
+      expect(order.total).toBeGreaterThanOrEqual(45_000);
+      expect(order.total).toBeLessThanOrEqual(225_000);
+      expect(order.visibleSize / order.total).toBeGreaterThan(0.0099);
+      expect(order.visibleSize / order.total).toBeLessThan(0.0301);
+      for (const fill of fills(session, order.id)) {
+        expect(fill.side).toBe(order.side);
+        expect(fill.price).toBe(order.price);
+        expect(fill.size).toBeLessThanOrEqual(Math.round(order.visibleSize * 1.2));
+      }
+    }
+  });
+
+  it('are never traded through while they are there', () => {
+    for (const { session, order } of all) {
+      const { tape } = session;
+      const index = tape.secIndex.get(order.day) as Uint32Array;
+      for (
+        let i = index[order.startSec + 1] as number;
+        i < (index[order.endSec + 1] as number);
+        i++
+      ) {
+        const past = ((tape.price[i] as number) - order.price) * (order.side === 'buy' ? -1 : 1);
+        expect(past).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  it('end held, filled or cancelled by the configured shares in iceberg defenses', () => {
+    const defenses = all.filter(({ order }) => order.eventId !== undefined);
+    const share = (ending: string) =>
+      (100 * defenses.filter(({ order }) => order.ending === ending).length) / defenses.length;
+    expect(defenses.length).toBeGreaterThan(200);
+    expect(Math.abs(share('resting') - 60)).toBeLessThan(8);
+    expect(Math.abs(share('filled') - 25)).toBeLessThan(7);
+    expect(Math.abs(share('cancelled') - 15)).toBeLessThan(6);
+    for (const { session, order } of defenses) {
+      const event = session.events[order.eventId as number];
+      const held = order.side === 'buy' ? 'up' : 'down';
+      expect(event?.type).toBe('iceberg_defense');
+      expect(event?.direction === held).toBe(order.ending === 'resting');
+    }
+  });
+
+  it('sit at some zone reactions, whatever the outcome', () => {
+    const reactions = many.flatMap((s) => s.reactions);
+    const rate = (outcome: string) => {
+      const of = reactions.filter((r) => r.outcome === outcome);
+      return (100 * of.filter((r) => r.iceberg).length) / of.length;
+    };
+    for (const outcome of ['hold', 'false_break', 'breakout']) {
+      expect(Math.abs(rate(outcome) - 25)).toBeLessThan(8);
+    }
+    for (const r of reactions) {
+      if (!r.iceberg) continue;
+      expect(r.iceberg.side).toBe(r.approach === 'up' ? 'sell' : 'buy');
+      expect(r.iceberg.ending === 'resting').toBe(r.outcome === 'hold');
+      expect(r.iceberg.price).toBeGreaterThanOrEqual(r.low);
+      expect(r.iceberg.price).toBeLessThanOrEqual(r.high);
+    }
+  });
+
+  it.each([
+    ['shares that do not add to 100', { heldPct: 70 }, /iceberg: .*exactly 100 \(is 110\)/],
+    ['a total of nothing', { totalPctAdv: [0, 0.5] }, /totalPctAdv\.0: must be a number above 0/],
+    ['sizes the wrong way round', { visiblePctTotal: [3, 1] }, /visiblePctTotal: first value/],
+    ['too many zone reactions', { zoneReactionPct: 120 }, /zoneReactionPct: must be a whole/],
+  ])('reject %s', (_, bad, message) => {
+    const iceberg = { ...raw.iceberg, ...bad };
+    expect(() => parseSymbolConfig({ ...raw, iceberg }, 'test.json')).toThrow(message);
   });
 });

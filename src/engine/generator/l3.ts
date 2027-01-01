@@ -5,11 +5,19 @@
  * Where that volume is too small to hold them it is topped up; a price that
  * didn't trade is never used, so candles don't change.
  *
+ * An iceberg is a resting limit order (a simplified Nasdaq reserve order): it
+ * shows a small slice and holds back the rest. Aggressors trading at its price
+ * fill the slice; the next one joins the back of the queue, so other shares
+ * trade first. The tape has no order book, so that queue is estimated. Its
+ * fills are recorded with the resting order's side: a buy's shares are in the
+ * bid column, where sellers hit it.
+ *
  * A cross is a print that is both sides at once: half its shares are added to
  * the bid and half to the ask, so delta doesn't move. It says nothing about what
  * price does next, and must never be read as a signal.
  */
 import type { Tick } from '../price';
+import type { IcebergEnding, ScriptIceberg } from './events';
 import type { Rng } from '../rng';
 import type { SymbolConfig } from '../symbols/schema';
 import type { Tape } from '../tape';
@@ -24,13 +32,40 @@ export interface L3Order {
   /** Milliseconds since 09:30. */
   ms: number;
   price: Tick;
-  /** The aggressor. A cross is recorded once for each side. */
+  /**
+   * For an iceberg fill, the resting order's side. Otherwise the aggressor; a
+   * cross is recorded once for each side.
+   */
   side: L3Side;
   size: number;
   kind: L3Kind;
-  /** One cluster, iceberg or cross: one bubble. Unique within a session. */
+  /** One cluster, iceberg (its order's id) or cross: one bubble. Unique within a session. */
   groupId: number;
   /** The scripted event it was part of. */
+  eventId?: number;
+}
+
+export interface IcebergOrder {
+  /** Also the `groupId` of its fills in `l3`. */
+  id: number;
+  day: number;
+  side: L3Side;
+  /** The limit price. */
+  price: Tick;
+  total: number;
+  /** The size a fresh slice shows, before each one is varied a little. */
+  visibleSize: number;
+  /** First second it can fill, and the last before it is gone or expires. */
+  startSec: number;
+  endSec: number;
+  /** `resting`: the price held and the order was still there when it expired. */
+  ending: IcebergEnding;
+  /** These four add up to `total`. */
+  executed: number;
+  visible: number;
+  hidden: number;
+  cancelled: number;
+  /** The scripted event it was part of; none at a zone. */
   eventId?: number;
 }
 
@@ -43,20 +78,23 @@ export interface Span {
 export interface DaySpans {
   events: readonly (Span & {
     id: number;
-    /** Set for an iceberg defense: the price held, and the signature's seconds. */
-    iceberg?: { price: Tick; side: L3Side; startSec: number; revealSec: number };
     /** An exhaustion's thin price, which must stay thin. */
     avoid?: Tick;
   })[];
   reactions: readonly Span[];
+  /** Seconds of the day, oldest first. */
+  icebergs: readonly (ScriptIceberg & { eventId?: number })[];
 }
 
 /** Clusters added during each scripted event and zone reaction. */
 const CLUSTERS_PER_SPAN = [1, 3] as const;
 /** A cluster's orders land within this many seconds. */
 const CLUSTER_SECONDS = 4;
-/** Of an iceberg's refills, how many come with a smaller order from the other side. */
-const ICEBERG_OTHER_SIDE = 0.15;
+/** Each fresh slice is this much of the usual visible size. */
+const SLICE = [0.8, 1.2] as const;
+/** Shares of a cancelled or still resting order that had filled, of its total. */
+const CANCELLED_FILLED = [0.2, 0.8] as const;
+const RESTING_FILLED = [0.3, 0.9] as const;
 
 type Draft = Omit<L3Order, 'id'>;
 
@@ -71,10 +109,11 @@ export function addLargeOrders(
   spans: DaySpans,
   rng: Rng,
   nextGroup: () => number,
-): Omit<L3Order, 'id'>[] {
+): { orders: Omit<L3Order, 'id'>[]; icebergs: IcebergOrder[] } {
   const index = tape.secIndex.get(day) as Uint32Array;
   const orders: Draft[] = [];
-  /** Shares already given to orders, per tape row and side. */
+  const icebergs: IcebergOrder[] = [];
+  /** Shares already given to orders, per tape row and aggressor column. */
   const claimed = { buy: new Map<number, number>(), sell: new Map<number, number>() };
 
   /** The tape row of `price` in second `sec`, or -1. */
@@ -105,13 +144,102 @@ export function addLargeOrders(
       price: tape.price[row] as Tick,
     });
   };
-  /** Labels shares of a row as an order, topping the row up if it is short. */
+  /**
+   * Claims shares of a row on one aggressor column, topping it up if short.
+   * `ahead` shares of others must fit there too.
+   */
+  const claim = (row: number, column: L3Side, size: number, ahead = 0) => {
+    const volume = column === 'buy' ? tape.askVol : tape.bidVol;
+    const used = (claimed[column].get(row) ?? 0) + size;
+    claimed[column].set(row, used);
+    if (used + ahead > (volume[row] as number)) volume[row] = used + ahead;
+  };
+  /** Labels shares of a row as an order by an aggressor. */
   const carve = (sec: number, row: number, order: Omit<Draft, 'day' | 'ms' | 'price'>) => {
-    const volume = order.side === 'buy' ? tape.askVol : tape.bidVol;
-    const used = (claimed[order.side].get(row) ?? 0) + order.size;
-    claimed[order.side].set(row, used);
-    if (used > (volume[row] as number)) volume[row] = used;
+    claim(row, order.side, order.size);
     record(sec, row, order);
+  };
+
+  const iceberg = (plan: DaySpans['icebergs'][number]) => {
+    const seconds: [number, number][] = [];
+    for (let s = plan.start; s <= plan.last; s++) {
+      const row = rowOf(s, plan.price);
+      if (row >= 0) seconds.push([s, row]);
+    }
+    if (seconds.length === 0) return;
+    const { totalPctAdv, visiblePctTotal } = config.iceberg;
+    const total = Math.round((config.avgDailyVolume * rng.range(...totalPctAdv)) / 100);
+    const visibleSize = Math.max(1, Math.round((total * rng.range(...visiblePctTotal)) / 100));
+    const [least, most] = plan.ending === 'cancelled' ? CANCELLED_FILLED : RESTING_FILLED;
+    const target = plan.ending === 'filled' ? total : Math.round(total * rng.range(least, most));
+    const id = nextGroup();
+    let hidden = total;
+    let visible = 0;
+    let executed = 0;
+    /** Shows the next slice, which waits behind whoever is queued already. */
+    const refill = () => {
+      visible = Math.min(hidden, Math.max(1, Math.round(visibleSize * rng.range(...SLICE))));
+      hidden -= visible;
+      return rng.int(0, visibleSize);
+    };
+    let ahead = refill();
+
+    // Aggressive volume arrives unevenly over the visits to the price.
+    const weights = seconds.map(() => rng.range(0.5, 1.5));
+    let left = weights.reduce((a, b) => a + b, 0);
+    // A buy is filled by sellers, who are in the bid column.
+    const column = plan.side === 'buy' ? 'sell' : 'buy';
+    seconds.forEach(([sec, row], i) => {
+      const weight = weights[i] as number;
+      let arriving =
+        i === seconds.length - 1
+          ? target - executed
+          : Math.round(((target - executed) * weight) / left);
+      left -= weight;
+      let waited = 0;
+      while (arriving > 0) {
+        if (visible === 0) ahead = refill();
+        const size = Math.min(visible, arriving);
+        waited += ahead;
+        ahead = 0;
+        claim(row, column, size, waited);
+        record(sec, row, {
+          side: plan.side,
+          size,
+          kind: 'iceberg',
+          groupId: id,
+          eventId: plan.eventId,
+        });
+        visible -= size;
+        executed += size;
+        arriving -= size;
+      }
+    });
+
+    // An order that stays shows its next slice.
+    if (plan.ending === 'resting' && visible === 0 && hidden > 0) refill();
+    let cancelled = 0;
+    if (plan.ending === 'cancelled') {
+      cancelled = visible + hidden;
+      visible = 0;
+      hidden = 0;
+    }
+    icebergs.push({
+      id,
+      day,
+      side: plan.side,
+      price: plan.price,
+      total,
+      visibleSize,
+      startSec: plan.start,
+      endSec: plan.last,
+      ending: plan.ending,
+      executed,
+      visible,
+      hidden,
+      cancelled,
+      eventId: plan.eventId,
+    });
   };
 
   const cluster = (start: number, eventId?: number, avoid?: Tick) => {
@@ -134,28 +262,10 @@ export function addLargeOrders(
     }
   };
 
+  // First, so that other orders are labeled around them.
+  spans.icebergs.forEach(iceberg);
+
   for (const event of spans.events) {
-    if (event.iceberg) {
-      const { price, side, startSec, revealSec } = event.iceberg;
-      const seconds: [number, number][] = [];
-      for (let s = startSec; s <= revealSec; s++) {
-        const row = rowOf(s, price);
-        if (row >= 0) seconds.push([s, row]);
-      }
-      const groupId = nextGroup();
-      const refills = rng.int(...config.iceberg.ordersRange);
-      const other = side === 'buy' ? 'sell' : 'buy';
-      for (let i = 0; i < refills && seconds.length > 0; i++) {
-        // Spread evenly over the visits to the price.
-        const [sec, row] = seconds[Math.floor((i * seconds.length) / refills)] as [number, number];
-        const order = { kind: 'iceberg' as const, groupId, eventId: event.id };
-        carve(sec, row, { ...order, side, size: config.iceberg.clipSize });
-        if (rng.chance(ICEBERG_OTHER_SIDE)) {
-          const size = rng.pick(config.institutional.clipSizes);
-          carve(sec, row, { ...order, side: other, size });
-        }
-      }
-    }
     for (let i = rng.int(...CLUSTERS_PER_SPAN); i > 0; i--) {
       cluster(rng.int(event.startSec, event.endSec), event.id, event.avoid);
     }
@@ -200,5 +310,5 @@ export function addLargeOrders(
   }
 
   // A stable sort: orders in the same millisecond keep the order they were picked in.
-  return orders.sort((a, b) => a.ms - b.ms);
+  return { orders: orders.sort((a, b) => a.ms - b.ms), icebergs };
 }

@@ -114,8 +114,13 @@ export function pricePath(
   // Recent highs and lows only change how far an exhaustion pushes, not how long it takes.
   const lengths = types.map(
     (_, i) =>
-      run(i, { d: sides[i] as 1 | -1, from: open, recentHigh: open, recentLow: open }).seconds
-        .length,
+      run(i, {
+        d: sides[i] as 1 | -1,
+        from: open,
+        recentHigh: open,
+        recentLow: open,
+        iceberg: config.iceberg,
+      }).seconds.length,
   );
   const starts = eventStarts(lengths, planRng);
 
@@ -189,7 +194,19 @@ export function pricePath(
           : roll <= odds.holdPct + odds.falseBreakPct
             ? 'false_break'
             : 'breakout';
-      const seconds = reactionScript(outcome, { rng: reacting.rng, a, from, near, far });
+      // Whether there is a resting order is drawn without looking at the outcome.
+      const { zoneReactionPct, filledPct, cancelledPct } = config.iceberg;
+      const resting = reacting.rng.int(1, 100) <= zoneReactionPct;
+      const filled = reacting.rng.int(1, Math.max(1, filledPct + cancelledPct)) <= filledPct;
+      const ending = filled || cancelledPct === 0 ? 'filled' : 'cancelled';
+      const { seconds, iceberg } = reactionScript(outcome, {
+        rng: reacting.rng,
+        a,
+        from,
+        near,
+        far,
+        iceberg: resting ? ending : undefined,
+      });
       reactions.push({
         day: reacting.dayIndex,
         startSec: sec,
@@ -202,6 +219,7 @@ export function pricePath(
         outcome,
         approach: a === 1 ? 'up' : 'down',
         knownAt,
+        iceberg: iceberg && { ...iceberg, start: sec + iceberg.start, last: sec + iceberg.last },
       });
       play(sec, seconds);
       return true;
@@ -224,6 +242,7 @@ export function pricePath(
         from: price[sec - 1] as number,
         recentHigh,
         recentLow,
+        iceberg: config.iceberg,
       });
       events.push({ type: types[i] as EventType, sec, script });
       play(sec, script.seconds);
