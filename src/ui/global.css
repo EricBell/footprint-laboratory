@@ -66,6 +66,17 @@ main {
   color: #a1a1aa;
 }
 
+.ttg-bottom {
+  position: relative;
+}
+
+.version {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+}
+
 .spacer {
   flex: 1;
 }
