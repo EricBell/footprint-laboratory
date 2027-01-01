@@ -1,6 +1,7 @@
 /** Lab controls, kept apart from the TTG-style replica (HANDOFF §9). */
 import { useState, type FormEvent } from 'react';
 import { GENERATOR_VERSION, MAX_SEED, isValidSeed } from '../../engine';
+import { version as APP_VERSION } from '../../../package.json';
 import { SPEEDS, type Speed } from '../../playback';
 import { usePlaybackStore, useSessionStore } from '../../state';
 
@@ -105,9 +106,10 @@ export function SessionPanel() {
         </select>
       </label>
       {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
-      <span className="version" title="Market generator version">
-        ver {GENERATOR_VERSION}
-      </span>
+      <div className="versions">
+        <span title="App version">app {APP_VERSION}</span>
+        <span title="Market generator version">gen {GENERATOR_VERSION}</span>
+      </div>
     </aside>
   );
 }

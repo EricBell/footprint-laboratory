@@ -304,9 +304,11 @@ button.tag {
   border-left: 1px solid #2a2e39;
 }
 
-.lab .version {
+.lab .versions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   margin-top: auto;
-  align-self: center;
   font-size: 0.75rem;
   color: var(--muted);
 }
@@ -589,4 +591,98 @@ button.tag {
 
 [aria-checked='true'] > .switch::after {
   transform: translateX(1.05rem);
+}
+
+/* The Layers dropdown, colored as in docs/reference/layers-dropdown.png. */
+.layers-button[aria-expanded='true'] {
+  color: #50eeff;
+  background: #132327;
+  border-color: #2e7f88;
+}
+
+.layers-button .count {
+  background: #26262f;
+}
+
+.popup.layers {
+  color: #f4f4f5;
+}
+
+.layers h3,
+.layers .pair label {
+  color: #a1a1aa;
+}
+
+.layers small {
+  color: #82828c;
+}
+
+.layers .icon {
+  color: #50eeff;
+}
+
+.layers .icon-button .icon {
+  color: #a1a1aa;
+}
+
+.layers .box {
+  background: #131317;
+  border-color: #27272a;
+}
+
+.layers .box.link {
+  background: #141418;
+}
+
+.layers .pick {
+  padding: 0.2rem 0.5rem;
+  background: #22222a;
+  border-radius: 5px;
+}
+
+.layers .option {
+  font-weight: 600;
+  color: #a1a1aa;
+}
+
+.popup.layers .option {
+  background: #1e1e25;
+}
+
+.popup.layers .option[aria-pressed='true'] {
+  color: #50eeff;
+  background: #2b3c42;
+  border-color: #2b6b74;
+}
+
+/* The first row of a group is filled solid. */
+.popup.layers .options:first-child .option[aria-pressed='true'] {
+  color: #111112;
+  background: #50eeff;
+  border-color: #50eeff;
+}
+
+.popup.layers input[type='number'] {
+  background: #1b1b21;
+}
+
+.popup.layers input[type='checkbox'] {
+  accent-color: #50eeff;
+}
+
+.layers .switch {
+  background: #222226;
+  box-shadow: inset 0 0 0 1px #34343a;
+}
+
+.layers .switch::after {
+  background: #a1a1aa;
+}
+
+.layers [aria-checked='true'] > .switch {
+  background: #50eeff;
+}
+
+.layers [aria-checked='true'] > .switch::after {
+  background: #18181b;
 }

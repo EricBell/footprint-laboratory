@@ -8,13 +8,22 @@ export function Stub({
   children,
   label,
   className = 'ttg-button',
+  pressed,
 }: {
   children: ReactNode;
   label?: string;
   className?: string;
+  /** Drawn as selected. */
+  pressed?: boolean;
 }) {
   return (
-    <button type="button" className={className} title={NOT_IN_VERSION} aria-label={label}>
+    <button
+      type="button"
+      className={className}
+      title={NOT_IN_VERSION}
+      aria-label={label}
+      aria-pressed={pressed}
+    >
       {children}
     </button>
   );
