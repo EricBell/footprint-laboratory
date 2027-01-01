@@ -15,6 +15,13 @@
     "cancelledPct": 15,
     "zoneReactionPct": 25
   },
+  "options": {
+    "strikeStep": 1,
+    "strikesEachSide": 10,
+    "volatilityMultiplier": 1,
+    "spreadPct": 1,
+    "minSpread": 0.01
+  },
   "largeOrders": { "clustersPerHour": 4, "crossesPerHour": 2, "crossSize": [2000, 10000] },
   "levelHitTolerance": 2,
   "wickMinTicks": 5,

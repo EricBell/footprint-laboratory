@@ -23,20 +23,21 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Support and resistance as zones | #62 |
 | Chunk 17: Level 3 orders | #64 |
 | Chunk 18: Bubbles and order dialogs | #67 |
+| Chunk 19: Trading core, 0DTE options | #69 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
 | App version 1.0.0, shown in the session panel | #57 |
 | Layers dropdown colors (`docs/reference/layers-dropdown.png`) | #56 |
 
 - **In progress:** nothing.
-- **Next:** chunk 19 (trading core). No issue yet: open one and wait for approval. Iceberg tuning (#66) waits on real platform samples.
+- **Next:** chunk 20 (trading UI and persistence). No issue yet: open one and wait for approval. It must wire the broker into `state`: subscribe it at the `fills` stage, and call `endSession` before a session load discards the controller. Iceberg tuning (#66) waits on real platform samples.
 - **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
 - **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
 - **Generator version:** 0.7.0.
-- **App version:** 1.4.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **App version:** 1.5.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -55,6 +56,10 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - A reaction needs price to come within 5 ticks of the near edge from at least 20 ticks away, room before the next event, 5 minutes since the last reaction, and no reaction at that zone in the last 30 minutes. Other approaches are left to chance, so price also passes through zones freely.
   - Overlapping zones: the one with most touches keeps its edges and takes the others' touches.
   - Symbol settings are read on first use, not at import, so a bad file shows on screen.
+- **As built (chunk 19):**
+  - `trading/pricing.ts`: 0DTE chain and quotes (Black-Scholes, no rates), settings in `options` in `spy.json`. Premiums and money are whole cents.
+  - `trading/broker.ts`: market and limit orders on long options and verticals, stops and targets on the underlying or the net premium, fills and settlement per second. Net prices are signed (credit negative). Buying power is cash.
+  - `trading/account.ts`: balance, commission per contract per leg, trade list, reset. No screen and no saving yet (chunk 20).
 - **As built (chunk 18):**
   - `analytics/bubbles.ts` groups revealed orders per candle and group. An iceberg shows from its third fill and takes in institutional orders at its price while it is there, as in Figure 4.
   - `chart/bubbles.ts` places the markers (At Price, Stacked, 1 Per Bar) and hit-tests them; `chart/layers/bubbles.ts` draws them; `ui/ttg/BubbleDialog.tsx` shows the latest six orders, executed ones only.
@@ -429,16 +434,15 @@ Settings and layer state persist in IndexedDB.
 
 ## 10. Trading (R18, R19)
 
-- **Account:** one account. Starting balance defaults to $25,000 and can be changed. Reset returns cash to the starting balance and clears positions and history (after confirming). Commission is $0 by default (configurable).
-- **Orders:** market, limit and stop, with day-only time in force. Shorting is allowed (section 9 default).
-- **Synthetic quote:** bid = last − 1 tick and ask = last when the last print was a buy; bid = last and ask = last + 1 tick when it was a sell. Always one tick wide for SPY.
-- **Fill rules (proposed):**
-  - Market: fills on the next second at the ask (buy) or bid (sell).
-  - Limit buy: fills when a later print trades **below** the limit, or at the limit after volume at that price since placement ≥ the order size (a simple queue model). Sells mirror this.
-  - Stop: triggers when a print reaches the stop, then fills as market.
-  - Orders always fill completely. The trainee's orders never change the tape.
-- **Buying power (proposed):** 4× equity intraday. Orders beyond it are rejected with a message.
-- **P&L:** average-price position accounting. Open P&L is marked to the last price, closed P&L is realized, and the trade list shows entry, exit, size, P&L and duration. Any open position is flattened at the 16:00 close.
+The user's rule (#69): an underlying above $50 is traded through its options, otherwise its shares. SPY is options only; share trading waits for a symbol under $50.
+
+- **Account:** one account. Starting balance defaults to $25,000 and can be changed. Reset returns cash to the starting balance and clears history (after confirming). Commission is $0 per contract by default (configurable).
+- **Options:** 0DTE, $1 strikes, 10 each side. Priced by Black-Scholes from the last price and the time left; implied volatility comes from the symbol's daily volatility. Spread at least $0.01, wider as premium rises.
+- **Orders:** buy calls and puts, or open a debit or credit vertical at one net price; market or limit, day only. Stop and target on the underlying's price or the option's; one cancels the other.
+- **Fills:** market orders fill the next second at the ask or bid; limits when the quote reaches them; a triggered stop or target closes at market. The trainee's orders never change the tape.
+- **Buying power:** cash. A long option costs its premium, a debit spread its debit, a credit spread reserves its width less the credit. No uncovered selling.
+- **P&L:** average price per position; open P&L at the bid; the trade list shows entry, exit, contracts, P&L and times.
+- **End:** at 16:00 positions settle at intrinsic value. Stop, or loading another session, closes them at the current quote.
 
 ---
 
