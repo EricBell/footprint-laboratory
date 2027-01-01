@@ -73,6 +73,20 @@ const levelReactions = z
     }
   });
 
+/** The synthetic option market. It is quoted from the tape and never changes it. */
+const options = z
+  .object({
+    strikeStep: z.number().positive(),
+    strikesEachSide: whole(1, 50),
+    volatilityMultiplier: z.number().positive().max(10),
+    spreadPct: z.number().min(0).max(50),
+    minSpread: z.number().positive(),
+  })
+  .strict()
+  .describe(
+    '0DTE options: dollars between strikes, strikes listed each side, implied volatility as a multiple of dailyVolatility, and the bid-ask spread (% of premium, at least minSpread dollars).',
+  );
+
 export const SymbolConfigSchema = z
   .object({
     symbol: z
@@ -137,6 +151,7 @@ export const SymbolConfigSchema = z
       .describe(
         'Iceberg (reserve) orders: total as % of avgDailyVolume, visible slice as % of the total (each [smallest, largest]), how iceberg defenses end, and the share of zone reactions with one.',
       ),
+    options,
     largeOrders: z
       .object({
         clustersPerHour: whole(0, 60),
