@@ -5,19 +5,18 @@ import {
   buildStrip,
   DEFAULT_EMA_PERIOD,
   ema,
-  findLevels,
-  nearestLevels,
+  findZones,
+  nearestZones,
   openingRangeHigh,
-  swingTurns,
   vwapBySecond,
   type Bar,
-  type Level,
   type OpeningRangeHigh,
   type Revealed,
-  type ShownLevel,
+  type ShownZone,
   type StripCell,
   type TickMultiplier,
   type Timeframe,
+  type Zone,
 } from '../analytics';
 import {
   RTH_LAST_SEC,
@@ -26,6 +25,7 @@ import {
   type MarketEvent,
   type SessionData,
   type SymbolConfig,
+  zoneSettings,
 } from '../engine';
 import { formatCountdown } from './format';
 
@@ -43,8 +43,11 @@ export interface ChartData {
   /** Today's opening range high; null before the first trade. */
   orh: OpeningRangeHigh | null;
   /** The support and resistance levels nearest the last price, ascending. */
-  /** With `?debug`, each also has its strength. */
-  levels: (ShownLevel & { strength?: LevelReaction['strength'] })[];
+  /**
+   * The support and resistance zones nearest the last price, ascending. With
+   * `?debug`, each also has its strength.
+   */
+  zones: (ShownZone & { strength?: LevelReaction['strength'] })[];
   /** The answer key, for `?debug` only: empty otherwise. */
   events: PlacedSpan[];
   /** What price did at levels so far, also for `?debug` only. */
@@ -77,6 +80,8 @@ export interface PlacedReaction {
   outcome: LevelReaction['outcome'];
   strength: LevelReaction['strength'];
   price: number;
+  low: number;
+  high: number;
   from: number;
   to: number;
 }
@@ -126,6 +131,8 @@ function placeReactions(
     outcome: r.outcome,
     strength: r.strength,
     price: r.price,
+    low: r.low,
+    high: r.high,
     from: at(r.startSec),
     to: at(r.endSec),
   }));
@@ -143,26 +150,22 @@ export interface ChartDataOptions {
   countdown?: boolean;
 }
 
-const levelMemo = new WeakMap<BarCache, { bars: number; levels: Level[] }>();
+const zoneMemo = new WeakMap<BarCache, { bars: number; zones: Zone[] }>();
 
-/** All levels as of the last closed 1-minute bar; worked out again when one closes. */
-function levelsAt(
+/** All zones as of the last closed 3-minute candle; worked out again when one closes. */
+function zonesAt(
   cache: BarCache,
   upTo: Revealed,
   mult: TickMultiplier,
   config: SymbolConfig,
-): Level[] {
-  const minutes = cache.get(1, mult).buildClosed(upTo);
-  let memo = levelMemo.get(cache);
-  if (memo?.bars !== minutes.length) {
-    const turns = swingTurns(minutes, config.reversalTicks);
-    memo = {
-      bars: minutes.length,
-      levels: findLevels(turns, config.levelHitTolerance, config.levelReactions.minor.hits),
-    };
-    levelMemo.set(cache, memo);
+): Zone[] {
+  const candles = cache.get(3, mult).buildClosed(upTo);
+  let memo = zoneMemo.get(cache);
+  if (memo?.bars !== candles.length) {
+    memo = { bars: candles.length, zones: findZones(candles, zoneSettings(config)) };
+    zoneMemo.set(cache, memo);
   }
-  return memo.levels;
+  return memo.zones;
 }
 
 export function chartData(
@@ -205,13 +208,11 @@ export function chartData(
         : null,
     ),
     orh: started ? openingRangeHigh(session.tape, revealed.day, revealed.sec) : null,
-    levels: (price === undefined
-      ? []
-      : nearestLevels(levelsAt(cache, upTo, mult, config), price)
-    ).map((level) =>
-      debug
-        ? { ...level, strength: level.hits >= config.levelReactions.major.hits ? 'major' : 'minor' }
-        : level,
+    zones: (price === undefined ? [] : nearestZones(zonesAt(cache, upTo, mult, config), price)).map(
+      (zone) =>
+        debug
+          ? { ...zone, strength: zone.hits >= config.levelReactions.major.hits ? 'major' : 'minor' }
+          : zone,
     ),
     events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
     reactions: debug ? placeReactions(session.reactions, bars, upTo, timeframe * 60) : [],

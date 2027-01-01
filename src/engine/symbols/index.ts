@@ -9,7 +9,7 @@
  */
 import { parseSymbolConfig, type SymbolConfig } from './schema';
 
-export { parseSymbolConfig, SymbolConfigSchema, TICK_MULTIPLIERS } from './schema';
+export { parseSymbolConfig, SymbolConfigSchema, TICK_MULTIPLIERS, zoneSettings } from './schema';
 export type { SymbolConfig } from './schema';
 
 const files = import.meta.glob<unknown>('./*.json', { eager: true, import: 'default' });

@@ -137,7 +137,7 @@ export function addDayFlow(
   rng: Rng,
   pressureRng: Rng,
   finishedRng: Rng,
-  onSecond: (sec: number, price: Tick, levels: readonly { price: Tick; shares: number }[]) => void,
+  onSecond: (sec: number, price: Tick, levels: readonly { price: Tick }[]) => void,
 ): void {
   const path = day.price;
   let script: { from: number; weights: number[] } | null = null;
@@ -235,10 +235,6 @@ export function addDayFlow(
       if (shares > 0) levels.push({ price: p, askVol, bidVol: shares - askVol });
     }
     builder.addSecond(sec, price, levels);
-    onSecond(
-      sec,
-      price,
-      levels.map((level) => ({ price: level.price, shares: level.askVol + level.bidVol })),
-    );
+    onSecond(sec, price, levels);
   }
 }

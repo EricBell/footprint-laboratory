@@ -54,13 +54,15 @@ export interface LevelReaction {
   day: number;
   startSec: number;
   endSec: number;
-  /** The level's price, and its hits when price got there. */
+  /** The zone's touch line, bounds and touches when price got there. */
   price: Tick;
+  low: Tick;
+  high: Tick;
   hits: number;
   strength: LevelStrength;
   outcome: ReactionOutcome;
   /** The way price was going when it reached the level: up into resistance. */
   approach: 'up' | 'down';
-  /** The last closed 1-minute bar the level was worked out from. */
+  /** The last closed 3-minute candle the zone was worked out from. */
   knownAt: { day: number; sec: number };
 }
