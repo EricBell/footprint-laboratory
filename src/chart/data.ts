@@ -43,7 +43,8 @@ export interface ChartData {
   /** Today's opening range high; null before the first trade. */
   orh: OpeningRangeHigh | null;
   /** The support and resistance levels nearest the last price, ascending. */
-  levels: ShownLevel[];
+  /** With `?debug`, each also has its strength. */
+  levels: (ShownLevel & { strength?: LevelReaction['strength'] })[];
   /** The answer key, for `?debug` only: empty otherwise. */
   events: PlacedSpan[];
   /** What price did at levels so far, also for `?debug` only. */
@@ -204,7 +205,14 @@ export function chartData(
         : null,
     ),
     orh: started ? openingRangeHigh(session.tape, revealed.day, revealed.sec) : null,
-    levels: price === undefined ? [] : nearestLevels(levelsAt(cache, upTo, mult, config), price),
+    levels: (price === undefined
+      ? []
+      : nearestLevels(levelsAt(cache, upTo, mult, config), price)
+    ).map((level) =>
+      debug
+        ? { ...level, strength: level.hits >= config.levelReactions.major.hits ? 'major' : 'minor' }
+        : level,
+    ),
     events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
     reactions: debug ? placeReactions(session.reactions, bars, upTo, timeframe * 60) : [],
     forming: open,

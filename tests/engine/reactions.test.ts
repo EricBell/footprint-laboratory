@@ -122,6 +122,15 @@ describe('level reactions', () => {
       session.reactions.length,
     );
   });
+
+  it('marks the strength of the level lines for debugging only', () => {
+    const session = sessions[0] as SessionData;
+    const at = { day: 0, sec: 23399 };
+    expect(chartData(session, 3, at).levels.every((l) => l.strength === undefined)).toBe(true);
+    for (const level of chartData(session, 3, at, { debug: true }).levels) {
+      expect(level.strength).toBe(level.hits >= spy.levelReactions.major.hits ? 'major' : 'minor');
+    }
+  });
 });
 
 describe('level reaction settings', () => {

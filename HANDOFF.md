@@ -19,6 +19,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Playback speed, 0.5× to 30× | #30 |
 | Favicon | #50 |
 | Price reacts to support and resistance | #59 |
+| `?debug` labels each level line with hits and strength | #60 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
 | App version 1.0.0, shown in the session panel | #57 |
