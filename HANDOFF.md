@@ -20,6 +20,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Favicon | #50 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
+| App version 1.0.0, shown in the session panel | #57 |
 | Layers dropdown colors (`docs/reference/layers-dropdown.png`) | #56 |
 
 - **In progress:** nothing.
@@ -29,6 +30,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
 - **Generator version:** 0.4.0.
+- **App version:** 1.0.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
