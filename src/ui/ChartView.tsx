@@ -125,7 +125,9 @@ export function ChartView() {
         {popup === 'layers' && (
           <LayersPanel onClose={() => setPopup(null)} onSettings={() => setPopup('settings')} />
         )}
-        {popup === 'settings' && <FootprintSettingsDialog onClose={() => setPopup(null)} />}
+        {popup === 'settings' && (
+          <FootprintSettingsDialog autoMultiplier={tickMult} onClose={() => setPopup(null)} />
+        )}
       </div>
       <BottomBar sec={clockSec} chart={chart} autoFit={autoFit} />
     </div>

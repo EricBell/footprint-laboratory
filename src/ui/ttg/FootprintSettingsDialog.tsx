@@ -12,7 +12,14 @@ const MODES: { mode: CellMode; name: string; note: string }[] = [
   { mode: 'profile', name: 'Profile', note: 'Bid/ask bars with volume profile' },
 ];
 
-export function FootprintSettingsDialog({ onClose }: { onClose: () => void }) {
+export function FootprintSettingsDialog({
+  autoMultiplier,
+  onClose,
+}: {
+  /** The row size in use, shown on the Auto button while Auto is selected. */
+  autoMultiplier: number;
+  onClose: () => void;
+}) {
   const { footprint, setFootprint, resetFootprint } = useSettingsStore();
 
   return (
@@ -50,7 +57,11 @@ export function FootprintSettingsDialog({ onClose }: { onClose: () => void }) {
             aria-pressed={footprint.tickMultiplier === m}
             onClick={() => setFootprint({ tickMultiplier: m })}
           >
-            {m === 'auto' ? 'Auto' : m}
+            {m !== 'auto'
+              ? m
+              : footprint.tickMultiplier === 'auto'
+                ? `Auto (${autoMultiplier})`
+                : 'Auto'}
           </button>
         ))}
       </div>
