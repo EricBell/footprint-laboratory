@@ -14,6 +14,7 @@ import { ZONE_BAR_SECONDS, findZones, type ZoneBar } from '../zones';
 import { GENERATOR_VERSION } from '../version';
 import type { LevelReaction, MarketEvent } from './events';
 import { addDayFlow, volumeScale } from './flow';
+import { addLargeOrders, type DaySpans, type L3Order } from './l3';
 import { dailyMoveTicks, pricePath, type KnownZones, type PlacedEvent } from './pricePath';
 
 export const HISTORY_DAYS = 5;
@@ -40,6 +41,8 @@ export interface SessionData {
   events: MarketEvent[];
   /** What price did at support and resistance, oldest first. Hidden like the events. */
   reactions: LevelReaction[];
+  /** The large orders, oldest first. Their shares are already in the tape. */
+  l3: L3Order[];
 }
 
 export function generateSession(seed: number, config: SymbolConfig, playDate: string): SessionData {
@@ -115,15 +118,49 @@ export function generateSession(seed: number, config: SymbolConfig, playDate: st
     previousClose = close;
   });
   const tape = builder.build();
+  // Before the events are logged, so their facts include any topped-up volume.
+  let groups = 0;
+  const l3: L3Order[] = [];
+  for (const { dayIndex } of days) {
+    const spans = largeOrderSpans(dayIndex, placed, reactions);
+    const rng = substream(seed, `l3/day${dayIndex}`);
+    for (const order of addLargeOrders(tape, config, dayIndex, spans, rng, () => groups++)) {
+      l3.push({ id: l3.length, ...order });
+    }
+  }
   return {
     events: placed.map(({ day, event }, id) => logEvent(tape, id, day, event)),
     reactions,
+    l3,
     seed,
     symbol: config.symbol,
     generatorVersion: GENERATOR_VERSION,
     days,
     tape,
   };
+}
+
+/** The stretches of one day that draw large orders. */
+function largeOrderSpans(
+  day: number,
+  placed: readonly { day: number; event: PlacedEvent }[],
+  reactions: readonly LevelReaction[],
+): DaySpans {
+  const events = placed.flatMap(({ day: of, event: { sec, type, script } }, id) => {
+    if (of !== day) return [];
+    const span = { id, startSec: sec, endSec: sec + script.seconds.length - 1 };
+    if (type === 'exhaustion') return [{ ...span, avoid: script.price }];
+    if (type !== 'iceberg_defense') return [span];
+    // Holding a price to go up means soaking up sellers, and the other way round.
+    const iceberg = {
+      price: script.price,
+      side: script.direction === 1 ? ('sell' as const) : ('buy' as const),
+      startSec: sec + script.start,
+      revealSec: sec + script.reveal,
+    };
+    return [{ ...span, iceberg }];
+  });
+  return { events, reactions: reactions.filter((r) => r.day === day) };
 }
 
 /** The log entry of a scripted event, with facts read back from the tape. */

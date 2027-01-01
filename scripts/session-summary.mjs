@@ -75,3 +75,21 @@ bars.slice(-3).forEach((bar, i) => {
       `CVD ${cell.cvd}  Max ${cell.max}  Min ${cell.min}`,
   );
 });
+
+// Today's large orders, one line per cluster, iceberg or cross.
+const groups = new Map();
+for (const order of session.l3.filter((o) => o.day === 0)) {
+  groups.set(order.groupId, [...(groups.get(order.groupId) ?? []), order]);
+}
+console.log(`\nLarge orders today: ${groups.size} groups (time, kind, price, side, count, shares)`);
+for (const orders of groups.values()) {
+  const [first] = orders;
+  const sides = new Set(orders.map((o) => o.side));
+  const main = first.kind === 'cross' ? 'both' : first.side;
+  const mixed = first.kind !== 'cross' && sides.size > 1 ? ' (mixed)' : '';
+  const shares = orders.reduce((a, o) => a + o.size, 0);
+  console.log(
+    `  ${engine.secToClock(Math.floor(first.ms / 1000))}  ${first.kind.padEnd(13)} ` +
+      `${price(first.price)}  ${(main + mixed).padEnd(12)} x${String(orders.length).padEnd(3)} ${shares.toLocaleString('en-US')}`,
+  );
+}

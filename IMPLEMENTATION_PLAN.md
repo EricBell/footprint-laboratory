@@ -419,7 +419,7 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | 14 EMA, VWAP, ORH | #41 | Done |
 | 15 Support / resistance ★ | #43 | Done |
 | 16 Market events | #46 | Done |
-| 17 L3 generation | — | Not started |
+| 17 L3 generation | #64 | Done |
 | 18 Bubbles + dialogs ★ | — | Not started |
 | 19 Trading core | — | Not started |
 | 20 Trading UI + persistence ★ | — | Not started |

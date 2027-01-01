@@ -115,6 +115,18 @@ export const SymbolConfigSchema = z
       .describe(
         'Iceberg refills: shares per visible clip (Figure 4: 2,000) and refills per iceberg.',
       ),
+    largeOrders: z
+      .object({
+        clustersPerHour: whole(0, 60),
+        crossesPerHour: whole(0, 60),
+        crossSize: z
+          .tuple([whole(100, 1_000_000), whole(100, 1_000_000)])
+          .refine(([lo, hi]) => lo <= hi, { message: 'first value must be <= second value' }),
+      })
+      .strict()
+      .describe(
+        'Large orders outside events: institutional clusters and crosses per hour, and the smallest and largest cross in shares.',
+      ),
     levelHitTolerance: whole(0, 10).describe(
       'Wicks ending within this many ticks of a S/R touch line touch it.',
     ),

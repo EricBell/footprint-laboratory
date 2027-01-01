@@ -12,6 +12,7 @@
   "printSize": { "min": 1, "mode": 100, "max": 5000 },
   "institutional": { "clipSizes": [500, 600], "ordersPerCluster": [4, 20] },
   "iceberg": { "clipSize": 2000, "ordersRange": [15, 60] },
+  "largeOrders": { "clustersPerHour": 4, "crossesPerHour": 2, "crossSize": [2000, 10000] },
   "levelHitTolerance": 2,
   "wickMinTicks": 5,
   "zoneMinTicks": 5,
