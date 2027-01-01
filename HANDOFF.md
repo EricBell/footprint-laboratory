@@ -20,6 +20,7 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Favicon | #50 |
 | Generator version shown in the session panel | #52 |
 | Auto button shows the row size it picked | #54 |
+| Layers dropdown colors (`docs/reference/layers-dropdown.png`) | #56 |
 
 - **In progress:** nothing.
 - **Next:** chunk 17 (Level 3 orders). No issue yet: open one and wait for approval. Its icebergs belong to the `iceberg_defense` events (`SessionData.events`, `price` is the defended level). `SessionData` has no `l3` yet.

@@ -65,7 +65,7 @@ export function TopBar({
       <span className="spacer" />
       <button
         type="button"
-        className="ttg-button outlined"
+        className="ttg-button outlined layers-button"
         aria-expanded={layersOpen}
         onClick={onLayers}
       >

@@ -26,7 +26,7 @@ export function LayersPanel({
   const { layers, setLayers } = useSettingsStore();
 
   return (
-    <section className="popup" role="dialog" aria-label="Chart Layers and Locks">
+    <section className="popup layers" role="dialog" aria-label="Chart Layers and Locks">
       <header>
         <h2>Chart Layers &amp; Locks</h2>
         <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
@@ -89,7 +89,7 @@ export function LayersPanel({
           <b>Option Contract Overlay</b>
           <small>Live option price (dual-axis or %)</small>
         </span>
-        <small>Pick</small>
+        <small className="pick">Pick</small>
       </Stub>
 
       <h3>Contract Alerts &amp; Block Filter</h3>
@@ -100,14 +100,14 @@ export function LayersPanel({
       <div className="box" title={NOT_IN_VERSION}>
         <div className="options">
           {['Candle', 'Print', 'Block'].map((name) => (
-            <Stub key={name} className="option">
+            <Stub key={name} className="option" pressed={name === 'Candle'}>
               {name}
             </Stub>
           ))}
         </div>
         <div className="options">
           {['Any Side', 'Buy', 'Sell'].map((name) => (
-            <Stub key={name} className="option">
+            <Stub key={name} className="option" pressed={name === 'Any Side'}>
               {name}
             </Stub>
           ))}
