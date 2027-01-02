@@ -43,11 +43,18 @@ export interface TimeLabel {
 
 const MINUTE_STEPS = [1, 2, 3, 5, 6, 10, 15, 30, 60, 120, 180];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 
 /** '2026-12-28' → 'Mon 28'. */
 export function dayLabel(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}`;
+}
+
+/** A bar's date and start time: "Mon 28 Dec '26 14:27". */
+export function dateTimeLabel(date: string, startSec: number): string {
+  const month = MONTHS[new Date(`${date}T00:00:00Z`).getUTCMonth()];
+  return `${dayLabel(date)} ${month} '${date.slice(2, 4)} ${secToClock(startSec).slice(0, 5)}`;
 }
 
 /**

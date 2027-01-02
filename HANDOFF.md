@@ -34,6 +34,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 | Chunk 22: Session records and replay | #77 |
 | Chunk 23: Fidelity and platform pass | #79 |
 | Stops and targets that could not work are refused | #73 |
+| Crosshair with price and date tags | #83 |
 
 - **In progress:** nothing. `master` is merged and CI passes.
 - **Next:** nothing approved is left to build. The plan (`IMPLEMENTATION_PLAN.md`) is complete.
@@ -45,13 +46,13 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 - **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
 - **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
 - **Open issues, on hold:** volume calibration against real charts (#31) and iceberg tuning (#66), both waiting on real samples; case replay from a chart image (#34), not approved.
-- **Ideas with no issue yet:** the crosshair with price and date tags shown in the figures (noted on #79).
+- **Crosshair (#83):** `chart/crosshair.ts` decides what shows, `chart/layers/crosshair.ts` draws it, over everything else.
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; **Drill now** shows an event without waiting; add `?debug` to the address to see them all.
 - **Checking in a browser:** the user often has the app running on port 5173 with saved data. Leave it running and use another port (`npx vite --port 5199 --strictPort --bypass-lock`), which has its own storage.
 - **Checks:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:screen`. The 2 s generation budget is timed only in CI on Linux.
 - **Generator version:** 0.7.0.
-- **App version:** 1.9.1 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **App version:** 1.10.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
