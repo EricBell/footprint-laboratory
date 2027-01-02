@@ -72,6 +72,7 @@ export function ChartView() {
   const layers = useSettingsStore((s) => s.layers);
   const indicators = useSettingsStore((s) => s.indicators);
   const emaPeriod = indicators.ema.period;
+  const openingRangeSec = useSettingsStore((s) => s.lab.orbEndSec);
   const showEma = indicators.ema.added && indicators.ema.visible;
   const showVwap = indicators.vwap.added && indicators.vwap.visible;
   // What Auto last picked; the chart reports it as the price scale changes.
@@ -100,6 +101,7 @@ export function ChartView() {
               cache,
               tickMult,
               emaPeriod,
+              openingRangeSec,
               debug: shading && !replay,
               answerKey: replay !== null,
               notes,
@@ -115,6 +117,7 @@ export function ChartView() {
       timeframe,
       tickMult,
       emaPeriod,
+      openingRangeSec,
       shading,
       markers,
       highlight,

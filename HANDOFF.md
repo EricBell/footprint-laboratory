@@ -36,6 +36,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 | Stops and targets that could not work are refused | #73 |
 | Crosshair with price and date tags | #83 |
 | Opening range low (ORL) line | #85 |
+| Lab settings dialog and ORB end time | #86 |
 
 - **In progress:** nothing. `master` is merged and CI passes.
 - **Next:** nothing approved is left to build. The plan (`IMPLEMENTATION_PLAN.md`) is complete.
@@ -53,7 +54,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 - **Checking in a browser:** the user often has the app running on port 5173 with saved data. Leave it running and use another port (`npx vite --port 5199 --strictPort --bypass-lock`), which has its own storage.
 - **Checks:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:screen`. The 2 s generation budget is timed only in CI on Linux.
 - **Generator version:** 0.7.0.
-- **App version:** 1.11.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **App version:** 1.12.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -106,7 +107,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
   - A mitigated zone stays, ending at the candle that crossed it. A zone from the forming candle is fainter and can disappear.
   - Profile mode is bid and ask bars around a center line, with no numbers.
 - **As built (chunk 14):**
-  - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH and ORL (#85) are faint and labeled `ORH forming` / `ORL forming` until 09:45.
+  - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH and ORL (#85) are faint and labeled `ORH forming` / `ORL forming` until the range ends (09:45 unless changed, #86).
   - The lines don't affect auto-fit. The ORH label moves left of the newest bar rather than cover it.
   - A removed tag leaves a `+ EMA` / `+ VWAP` chip. Indicator choices are saved; Reset to Defaults leaves them alone.
 - **As built (chunk 15):**
@@ -397,7 +398,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 ### 6.3 Indicators (R9, R13)
 - **EMA(9):** on the closes of the selected timeframe. The forming bar uses its current close, so the line's last point moves live.
 - **VWAP:** Σ(price × vol)/Σvol over day 0 RTH, exact from the tape.
-- **ORH / ORL:** max high and min low from 09:30:00–09:44:59. Drawn from 09:45 on (before that, shown as forming).
+- **ORH / ORL:** max high and min low from 09:30:00 up to the ORB end time (default 09:45, set in the lab's Settings). Shown as forming until then.
 - **Support / resistance zones (#62):** from closed 3-minute candles over all history days plus the revealed session, whatever timeframe is shown.
   1. A candle with a wick of at least `wickMinTicks` is a touch at that wick's end.
   2. The **touch line** is where the most wicks end (within `levelHitTolerance`). The zone runs from it to the median body edge of those candles, its width held between `zoneMinTicks` and `zoneMaxTicks`.
