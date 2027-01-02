@@ -40,6 +40,9 @@ export const theme = {
   debug: '#8ab4ff',
   /** The `?debug` level-reaction spans. */
   debugLevel: '#ffb86b',
+  crosshair: '#6b6b74',
+  crosshairTag: '#3f3f46',
+  crosshairText: '#f4f4f5',
   watermark: 'rgba(255, 255, 255, 0.05)',
   font: "'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } as const;

@@ -69,7 +69,6 @@ docs/reference/ figures the screen is modelled on
 
 - Real market data.
 - Share trading (SPY is traded through options only).
-- The crosshair with price and date tags shown in the figures.
 - Controls that are shown only, each marked "Not in this version".
 
 ## Notes & Gotchas

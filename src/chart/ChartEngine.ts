@@ -8,6 +8,7 @@ import {
   type TickMultiplier,
 } from '../analytics';
 import { bubbleAt, type BubbleRect } from './bubbles';
+import { crosshairAt } from './crosshair';
 import type { ChartData } from './data';
 import type { TradeOverlay } from './trades';
 import {
@@ -15,6 +16,7 @@ import {
   drawBubbles,
   drawCandles,
   drawCells,
+  drawCrosshair,
   drawEvents,
   drawGrid,
   drawHighlight,
@@ -83,8 +85,13 @@ export interface ChartEvents {
 }
 
 type DragTarget = 'plot' | 'priceAxis' | 'timeAxis';
+/** A place on the canvas, in CSS pixels. A mouse event is one. */
+interface CanvasPoint {
+  offsetX: number;
+  offsetY: number;
+}
 const HOVER_CURSOR: Record<DragTarget, string> = {
-  plot: '',
+  plot: 'crosshair',
   priceAxis: 'ns-resize',
   timeAxis: 'ew-resize',
 };
@@ -120,7 +127,7 @@ export class ChartEngine {
   /** True while the view moves along with the newest bar (the Live button). */
   private follow = true;
   /** Where the pointer is over the canvas, so hover follows bars that move under it. */
-  private pointerX: number | null = null;
+  private pointer: CanvasPoint | null = null;
   private readonly observer: ResizeObserver;
   private readonly listeners = new AbortController();
 
@@ -261,13 +268,14 @@ export class ChartEngine {
   }
 
   private hoverAtPointer(): void {
-    if (this.pointerX === null || !this.data) return;
-    this.hover(barAt(this.view, this.pointerX, this.data.bars.length, this.plotWidth));
+    if (!this.pointer || !this.data) return;
+    this.hover(barAt(this.view, this.pointer.offsetX, this.data.bars.length, this.plotWidth));
   }
 
   private onPointerLeave(): void {
-    this.pointerX = null;
+    this.pointer = null;
     this.hover(null);
+    this.requestRender();
   }
 
   private setManualRange(range: PriceRange | null): void {
@@ -327,7 +335,7 @@ export class ChartEngine {
   }
 
   /** What is under the pointer. The corner between the axes counts as the plot. */
-  private targetAt(e: MouseEvent): DragTarget {
+  private targetAt(e: CanvasPoint): DragTarget {
     // Beside the strip there is no price axis to drag.
     if (e.offsetX >= this.plotWidth && e.offsetY >= this.plotCssHeight) return 'plot';
     const right = e.offsetX >= this.plotWidth;
@@ -353,14 +361,11 @@ export class ChartEngine {
 
   private onPointerMove(e: PointerEvent): void {
     const { drag } = this;
-    this.pointerX = e.offsetX;
+    this.pointer = { offsetX: e.offsetX, offsetY: e.offsetY };
     this.hoverAtPointer();
+    this.requestRender(); // the crosshair moves with the pointer
     if (!drag) {
-      const target = this.targetAt(e);
-      this.canvas.style.cursor =
-        target === 'plot' && (this.bubbleUnder(e) || this.eventUnder(e))
-          ? 'pointer'
-          : HOVER_CURSOR[target];
+      this.canvas.style.cursor = this.cursorAt(e);
       return;
     }
     const dx = e.clientX - drag.x;
@@ -392,12 +397,19 @@ export class ChartEngine {
     else this.update(pan(this.view, dx));
   }
 
-  private bubbleUnder(e: MouseEvent) {
+  private cursorAt(point: CanvasPoint): string {
+    const target = this.targetAt(point);
+    if (target !== 'plot') return HOVER_CURSOR[target];
+    if (point.offsetX >= this.plotWidth) return ''; // the corner beside the strip
+    return this.bubbleUnder(point) || this.eventUnder(point) ? 'pointer' : HOVER_CURSOR.plot;
+  }
+
+  private bubbleUnder(e: CanvasPoint) {
     if (e.offsetY >= this.plotCssHeight) return null;
     return bubbleAt(this.bubbles, e.offsetX * this.dpr, e.offsetY * this.dpr);
   }
 
-  private eventUnder(e: MouseEvent) {
+  private eventUnder(e: CanvasPoint) {
     const x = e.offsetX * this.dpr;
     const y = e.offsetY * this.dpr;
     return this.eventLabels.find(
@@ -422,7 +434,7 @@ export class ChartEngine {
 
   private endDrag(): void {
     this.drag = null;
-    this.canvas.style.cursor = '';
+    this.canvas.style.cursor = this.pointer ? this.cursorAt(this.pointer) : '';
   }
 
   private requestRender(): void {
@@ -460,6 +472,18 @@ export class ChartEngine {
     ctx.restore();
     drawAxes(frame);
     drawStrip(frame);
+    this.drawPointer(frame);
+  }
+
+  /** The crosshair, over everything else. */
+  private drawPointer(frame: Frame): void {
+    if (!this.pointer) return;
+    const crosshair = crosshairAt(
+      { x: this.pointer.offsetX * frame.dpr, y: this.pointer.offsetY * frame.dpr },
+      frame,
+      barAt(this.view, this.pointer.offsetX, frame.data.bars.length, this.plotWidth),
+    );
+    if (crosshair) drawCrosshair(frame, crosshair);
   }
 
   private frame(): Frame | null {

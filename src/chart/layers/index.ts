@@ -13,3 +13,4 @@ export * from './bubbles';
 export * from './trades';
 export * from './highlight';
 export * from './notes';
+export * from './crosshair';
