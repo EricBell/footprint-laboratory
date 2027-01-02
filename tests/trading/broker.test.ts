@@ -242,7 +242,7 @@ describe('stops and targets', () => {
     broker.open(credit, 1);
     to(1);
     const { id, entry } = first(broker.positions);
-    // Buy it back for a third of the credit.
+    // Buy it back for a third of the credit: closing pays, so it is negative.
     broker.setExits(id, { target: { on: 'premium', price: Math.round(entry / 3) } });
     to(40);
     expect(account.trades).toMatchObject([{ reason: 'target' }]);
@@ -270,6 +270,73 @@ describe('stops and targets', () => {
       ['target', 181],
       ['stop', 361],
     ]);
+  });
+});
+
+describe('levels that could not work', () => {
+  const spyAt = (price: Tick) => ({ on: 'underlying' as const, price });
+  const option = (price: number) => ({ on: 'premium' as const, price });
+
+  it.each([
+    ['a call', [call(50_000)], 49_900, 50_100],
+    ['a put', [put(50_000)], 50_100, 49_900],
+    ['a debit call spread', debit, 49_900, 50_100],
+    ['a credit put spread', credit, 49_900, 50_100],
+  ])('on the underlying, for %s', (_, legs, stop, target) => {
+    const { broker } = setup();
+    expect(() => broker.open(legs, 1, { stop: spyAt(target) })).toThrow(/stop on SPY/);
+    expect(() => broker.open(legs, 1, { target: spyAt(stop) })).toThrow(/target on SPY/);
+    expect(() => broker.open(legs, 1, { stop: spyAt(50_000) })).toThrow(/stop on SPY/);
+    // A bad level blocks the whole order.
+    expect(broker.orders).toEqual([]);
+    broker.open(legs, 1, { stop: spyAt(stop), target: spyAt(target) });
+    expect(broker.orders).toHaveLength(1);
+  });
+
+  it('refuses a premium typed as a SPY level, and suggests Option', () => {
+    const { broker } = setup();
+    // 1.20 is below the price, where a call's stop goes, but is never reached.
+    expect(() => broker.open([call(50_000)], 1, { stop: spyAt(120) })).toThrow(/to Option/);
+    expect(() => broker.open([put(50_000)], 1, { target: spyAt(250) })).toThrow(/to Option/);
+    expect(broker.orders).toEqual([]);
+  });
+
+  it('on the option price, and a refused change keeps what was set', () => {
+    const { broker, to } = setup();
+    broker.open([call(50_000)], 1);
+    to(1);
+    const { id } = first(broker.positions);
+    const value = broker.quote([call(50_000)]).bid;
+    broker.setExits(id, { stop: option(value - 10) });
+    expect(() => broker.setExits(id, { stop: option(value) })).toThrow(/below/);
+    expect(() => broker.setExits(id, { target: option(value - 1) })).toThrow(/above/);
+    expect(first(broker.positions).stop?.price).toBe(value - 10);
+  });
+
+  it('words a credit spread as the cost to close', () => {
+    const { broker } = setup();
+    const value = broker.quote(credit).bid;
+    expect(() => broker.open(credit, 1, { stop: option(value + 1) })).toThrow(
+      /cost to close goes above/,
+    );
+    broker.open(credit, 1, { stop: option(value - 50), target: option(value + 50) });
+  });
+
+  it('measures a resting limit order from its limit', () => {
+    const { broker } = setup();
+    const { bid } = broker.quote([call(50_000)]);
+    const limit = bid - 40;
+    broker.open([call(50_000)], 1, { limit, target: option(limit + 20), stop: option(limit - 20) });
+    expect(() => broker.open([call(50_000)], 1, { limit, stop: option(limit + 1) })).toThrow();
+  });
+
+  it('lets a stop be moved past the entry to keep a gain', () => {
+    const { broker, to } = setup(step(30, 50_200));
+    broker.open([call(50_000)], 1);
+    to(30);
+    const { id, entry } = first(broker.positions);
+    broker.setExits(id, { stop: option(Math.ceil(entry) + 10) });
+    broker.setExits(id, { stop: spyAt(50_100) });
   });
 });
 

@@ -81,7 +81,8 @@ export interface TradingState extends TradingView {
   /** Closes a position at market, and cancels what else would close it. */
   flatten(positionId: number): void;
   flattenAll(): void;
-  setExits(positionId: number, exits: Exits): void;
+  /** False if a level is refused. */
+  setExits(positionId: number, exits: Exits): boolean;
   /** Starts over with this balance. Not while a session is playing. */
   reset(startingBalance: Cents): void;
   setCommission(commission: Cents): void;
@@ -268,7 +269,7 @@ export function createTradingStore(
       cancel: (id) => void act((b) => b.cancel(id)),
       flatten: (id) => void act((b) => b.flatten(id)),
       flattenAll: () => void act((b) => b.flattenAll()),
-      setExits: (id, exits) => void act((b) => b.setExits(id, exits)),
+      setExits: (id, exits) => act((b) => b.setExits(id, exits)),
 
       reset(startingBalance) {
         if (!idle()) return;

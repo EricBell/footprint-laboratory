@@ -984,3 +984,9 @@ button.tag {
   height: 0.75rem;
   transform: rotate(90deg);
 }
+
+/* An edited stop or target that hasn't been sent. */
+.trade-window .pending {
+  margin: 0;
+  color: #e0b04a;
+}
