@@ -1,5 +1,5 @@
 /**
- * The EMA, VWAP, support, resistance and opening range high lines. They don't
+ * The EMA, VWAP, support, resistance and opening range lines. They don't
  * affect auto-fit.
  */
 import { formatPrice } from '../../engine';
@@ -58,11 +58,11 @@ interface Horizontal {
 }
 
 /**
- * ORH and the zones: a dashed line across the plot for ORH and each touch line,
- * labeled at the right.
+ * ORH, ORL and the zones: a dashed line across the plot for ORH, ORL and each
+ * touch line, labeled at the right.
  */
 function drawHorizontals(f: Frame): void {
-  const { orh, zones, tickSize } = f.data;
+  const { openingRange, zones, tickSize } = f.data;
   const line = (price: number, text: string, color: string, alpha = 1): Horizontal => ({
     y: Math.round(priceToY(f.scale, price)),
     text,
@@ -70,15 +70,20 @@ function drawHorizontals(f: Frame): void {
     alpha,
   });
   const lines = [
-    ...(orh
-      ? [
+    ...(openingRange
+      ? (
+          [
+            ['ORH', openingRange.high],
+            ['ORL', openingRange.low],
+          ] as const
+        ).map(([name, price]) =>
           line(
-            orh.price,
-            orh.complete ? `ORH · ${formatPrice(orh.price, tickSize)}` : 'ORH forming',
+            price,
+            openingRange.complete ? `${name} · ${formatPrice(price, tickSize)}` : `${name} forming`,
             theme.orh,
-            orh.complete ? 1 : FORMING_ALPHA,
+            openingRange.complete ? 1 : FORMING_ALPHA,
           ),
-        ]
+        )
       : []),
     ...zones.map(({ line: price, side, hits, strength }) => {
       const label = `${side.toUpperCase()} · ${formatPrice(price, tickSize)}`;
