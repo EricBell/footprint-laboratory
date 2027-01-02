@@ -882,3 +882,43 @@ button.tag {
   padding: 0.35rem;
   font-weight: 600;
 }
+
+/* Drills (chunk 21). */
+.drill-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+}
+.lab .drill-controls label {
+  flex-direction: row;
+  align-items: center;
+}
+.lab .drill-controls input {
+  width: auto;
+}
+.drill-window {
+  width: 22rem;
+  z-index: 6;
+}
+.drill-window .drill-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.drill-window p {
+  margin: 0;
+}
+.practice-banner {
+  position: absolute;
+  top: 0.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.2rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #101013;
+  background: #ffb74d;
+  border-radius: 4px;
+  pointer-events: none;
+}

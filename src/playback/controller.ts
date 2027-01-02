@@ -117,6 +117,17 @@ export class PlaybackController {
     this.setState('paused');
   }
 
+  /**
+   * For a subscriber: pauses on the second being delivered. Later seconds that
+   * are already due are held back, and play after `resume`.
+   */
+  hold(): void {
+    if (this.current !== 'running' || !this.delivering) return;
+    this.clock.holdAt(this.last);
+    this.cancelTimer();
+    this.setState('paused');
+  }
+
   resume(): void {
     if (this.current !== 'paused') return;
     this.clock.resume();
@@ -148,8 +159,8 @@ export class PlaybackController {
     this.delivering = true;
     try {
       const from = this.last;
-      // `stop` from a subscriber ends the batch after the current second.
-      while (this.last < target && this.state !== 'ended') {
+      // `hold` or `stop` from a subscriber ends the batch after the current second.
+      while (this.last < target && this.state === 'running') {
         const sec = ++this.last;
         this.each((s) => s.onSecond?.(sec));
       }

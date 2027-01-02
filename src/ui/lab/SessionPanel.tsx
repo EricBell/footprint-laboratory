@@ -3,7 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { GENERATOR_VERSION, MAX_SEED, isValidSeed } from '../../engine';
 import { version as APP_VERSION } from '../../../package.json';
 import { SPEEDS, type Speed } from '../../playback';
-import { usePlaybackStore, useSessionStore } from '../../state';
+import { useDrillStore, usePlaybackStore, useSessionStore } from '../../state';
+import { DrillControls } from './DrillControls';
 import { TradeSummary } from './TradeSummary';
 
 /** "New" picks from a range that is easy to write down. */
@@ -12,6 +13,8 @@ const randomSeed = () => 1 + Math.floor(Math.random() * 999_999);
 export function SessionPanel() {
   const { status, seed, error, load } = useSessionStore();
   const { state, speed, setSpeed, start, pause, resume, stop } = usePlaybackStore();
+  // The session waits while a drill is on screen.
+  const drilling = useDrillStore((s) => s.current !== null || s.loading);
   const [open, setOpen] = useState(true);
   const [input, setInput] = useState(String(seed));
   const [inputError, setInputError] = useState<string | null>(null);
@@ -83,12 +86,12 @@ export function SessionPanel() {
           </button>
         )}
         {state === 'paused' && (
-          <button type="button" onClick={resume}>
+          <button type="button" onClick={resume} disabled={drilling}>
             Resume
           </button>
         )}
         {!active && (
-          <button type="button" onClick={start} disabled={status !== 'ready'}>
+          <button type="button" onClick={start} disabled={status !== 'ready' || drilling}>
             Start
           </button>
         )}
@@ -107,6 +110,7 @@ export function SessionPanel() {
         </select>
       </label>
       {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
+      <DrillControls />
       <TradeSummary />
       <div className="versions">
         <span title="App version">app {APP_VERSION}</span>

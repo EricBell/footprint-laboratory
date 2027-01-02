@@ -9,7 +9,8 @@ export const tone = (cents: number) => (cents < 0 ? 'down' : cents > 0 ? 'up' : 
 export function TradeSummary() {
   const symbol = useSessionStore((s) => s.symbol);
   const { equity, openPnl, positions, working, windowOpen, setWindow } = useTradingStore();
-  const { live, flatten, flattenAll } = useTradingStore();
+  const { live, lock, flatten, flattenAll } = useTradingStore();
+  const enabled = live && lock !== 'all';
   const config = getSymbolConfig(symbol);
   return (
     <div className="trade-summary">
@@ -34,13 +35,13 @@ export function TradeSummary() {
             {p.contracts} × {describeLegs(config, p.legs)}
           </span>
           <b className={tone(p.pnl)}>{formatMoney(p.pnl, true)}</b>
-          <button type="button" disabled={!live} onClick={() => flatten(p.id)}>
+          <button type="button" disabled={!enabled} onClick={() => flatten(p.id)}>
             Flatten
           </button>
         </div>
       ))}
       {(positions.length > 0 || working.length > 0) && (
-        <button type="button" disabled={!live} onClick={flattenAll}>
+        <button type="button" disabled={!enabled} onClick={flattenAll}>
           Flatten all
         </button>
       )}

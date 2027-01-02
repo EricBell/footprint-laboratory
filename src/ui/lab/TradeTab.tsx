@@ -18,6 +18,7 @@ import { NO_EXIT, dollars, signedPremium, toExit } from './levels';
 export function TradeTab() {
   const symbol = useSessionStore((s) => s.symbol);
   const { underlying, sec, live, contracts, commission, buyingPower, open } = useTradingStore();
+  const lock = useTradingStore((s) => s.lock);
   const config = getSymbolConfig(symbol);
   const [vertical, setVertical] = useState(false);
   const [legs, setLegs] = useState<Leg[]>([]);
@@ -162,7 +163,12 @@ export function TradeTab() {
           <ExitField label="Stop" symbol={symbol} value={stop} onChange={setStop} />
           <ExitField label="Target" symbol={symbol} value={target} onChange={setTarget} />
         </div>
-        <button type="button" className="send" disabled={!live || !ready} onClick={send}>
+        <button
+          type="button"
+          className="send"
+          disabled={!live || !ready || lock !== null}
+          onClick={send}
+        >
           {ready
             ? `${credit ? 'Sell' : 'Buy'} ${number} × ${describeLegs(config, legs)}`
             : 'Send order'}

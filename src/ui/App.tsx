@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { useSessionStore, useTradingStore } from '../state';
+import { useDrillStore, useSessionStore, useTradingStore } from '../state';
 import { ChartView } from './ChartView';
-import { SessionPanel, TradeWindow } from './lab';
+import { DrillWindow, SessionPanel, TradeWindow } from './lab';
 import { LoadingScreen } from './LoadingScreen';
 
 export function App() {
@@ -16,6 +16,7 @@ export function App() {
 
   useEffect(() => {
     void useTradingStore.getState().hydrate();
+    void useDrillStore.getState().hydrate();
   }, []);
 
   // Leaving with a position open books it at the last saved quote: ask first.
@@ -32,6 +33,7 @@ export function App() {
       <ChartView />
       <SessionPanel />
       <TradeWindow />
+      <DrillWindow />
       {(status === 'idle' || status === 'loading') && <LoadingScreen seed={seed} />}
     </main>
   );

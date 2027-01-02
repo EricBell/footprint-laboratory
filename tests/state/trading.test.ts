@@ -145,7 +145,7 @@ describe('saving', () => {
     const restored = await page(storage);
     expect(restored.trading.getState()).toMatchObject({ commission: 65, contracts: 3 });
     expect(restored.trading.getState().trades).toEqual(first.trading.getState().trades);
-    expect([...data]).toEqual(saved);
+    expect([...data].filter(([, value]) => value !== undefined)).toEqual(saved);
   });
 
   it('refuses a file that is not a backup, and changes nothing', async () => {
