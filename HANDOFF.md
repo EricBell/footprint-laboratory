@@ -30,16 +30,17 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Auto button shows the row size it picked | #54 |
 | App version 1.0.0, shown in the session panel | #57 |
 | Layers dropdown colors (`docs/reference/layers-dropdown.png`) | #56 |
+| Chunk 21: Pause-and-ask drills, and drills on demand | #75 |
 
 - **In progress:** nothing.
-- **Next:** chunk 21 (pause-and-ask drills). No issue yet: open one and wait for approval. Iceberg tuning (#66) waits on real platform samples. The ★ checkpoint of chunk 20 (the user trades a session) is open.
+- **Next:** chunk 22 (session records and replay). No issue yet: open one and wait for approval. Iceberg tuning (#66) waits on real platform samples. The user passed the ★ checkpoint of chunk 20 (entry, stop, target and Flatten). #73 (a stop or target that can never trigger) is open, not approved.
 - **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
 - **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
 - **Generator version:** 0.7.0.
-- **App version:** 1.6.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **App version:** 1.7.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -58,6 +59,10 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
   - A reaction needs price to come within 5 ticks of the near edge from at least 20 ticks away, room before the next event, 5 minutes since the last reaction, and no reaction at that zone in the last 30 minutes. Other approaches are left to chance, so price also passes through zones freely.
   - Overlapping zones: the one with most touches keeps its edges and takes the others' touches.
   - Symbol settings are read on first use, not at import, so a bad file shows on screen.
+- **As built (chunk 21):**
+  - `training/drills.ts` plans a session's drills from its number (`planDrills`) and picks practice ones (`practiceDrill`); `explanations.ts` fills the reasons and never tells how the move ended.
+  - `state/drills.ts` subscribes in the `drills` stage and calls `PlaybackController.hold()`, which stops on that exact second. It locks trading (`new` orders while a scheduled drill is open, `all` during practice). Answers and the switch are saved (key `drills`) and are in the backup.
+  - Drill now generates another session in the worker; the chart shows it while the live one waits, paused.
 - **As built (chunk 20):**
   - `state/trading.ts` owns the account and each run's broker (subscribed through `playback.onRun`), publishes a copy for drawing and saves it after every batch and action (key `trading`). A run ending by Stop or a session load closes positions; ones left open by a reload are booked at the last saved quote on the next load, and the browser warns first.
   - `ui/lab/TradeWindow.tsx` is the floating window (chain and ticket, positions, history, account with backup); `TradeSummary` sits in the sidebar. `chart/trades.ts` puts entries, exits, stops, targets and strikes on the chart.
@@ -535,6 +540,6 @@ New questions from this plan. The proposed default is used if left unanswered:
 | 3 | Buying power | 4× equity intraday |
 | 4 | Commissions | $0, configurable |
 | 5 | Limit-order fill rule | Trade-through, or at-price after the queue volume is used up (section 10) |
-| 6 | Drill frequency | At most ~8 per session, at least 10 market minutes apart |
+| 6 | Drill frequency | **Decided (#75):** at most 8 per session, at least 10 market minutes apart, about 1 in 4 a decoy |
 | 7 | Start a session later than 09:30? | **Decided (chunk 11): no picker.** Always 09:30 |
 | 8 | Swing reversal size for S/R hits | **Decided (chunk 15): 20 ticks** (SPY); 10 gave far too many levels |

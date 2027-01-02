@@ -11,13 +11,14 @@ import { tone } from './TradeSummary';
 const TABS = ['Trade', 'Positions', 'History', 'Account'] as const;
 
 export function TradeWindow() {
-  const { windowOpen, windowAt, setWindow, error, live } = useTradingStore();
+  const { windowOpen, windowAt, setWindow, error, live, lock } = useTradingStore();
   const { equity, cash, buyingPower, openPnl, closedPnl, positions, working } = useTradingStore();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Trade');
   /** Where the window is while dragged, and the grab point inside it. */
   const [dragged, setDragged] = useState<{ x: number; y: number } | null>(null);
   const grab = useRef({ x: 0, y: 0 });
-  if (!windowOpen) return null;
+  // Practice is another market: the window comes back with the session.
+  if (!windowOpen || lock === 'all') return null;
   const at = dragged ?? windowAt;
 
   /** Keeps the title bar on screen. */

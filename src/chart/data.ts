@@ -58,6 +58,8 @@ export interface ChartData {
   events: PlacedSpan[];
   /** What price did at levels so far, also for `?debug` only. */
   reactions: PlacedReaction[];
+  /** The candles a drill was about, once it is answered. */
+  highlight: { from: number; to: number; price: number } | null;
   symbol: string;
   name: string;
   timeframe: Timeframe;
@@ -144,6 +146,19 @@ function placeReactions(
   }));
 }
 
+function placeHighlight(
+  { fromSec, toSec, price }: { fromSec: number; toSec: number; price: number },
+  bars: readonly Bar[],
+  day: number,
+  barSeconds: number,
+) {
+  const at = (sec: number) =>
+    bars.findIndex((bar) => bar.day === day && bar.startSec === sec - (sec % barSeconds));
+  const from = at(fromSec);
+  const to = at(toSec);
+  return from < 0 || to < 0 ? null : { from, to, price };
+}
+
 export interface ChartDataOptions {
   /** Keeps closed bars between calls; pass the same one for the same session. */
   cache?: BarCache;
@@ -156,6 +171,8 @@ export interface ChartDataOptions {
   countdown?: boolean;
   /** How to lay out the large-order markers; none if not given. */
   markers?: MarkerLayout | null;
+  /** Today's seconds and the price to point out. */
+  highlight?: { fromSec: number; toSec: number; price: number } | null;
 }
 
 const zoneMemo = new WeakMap<BarCache, { bars: number; zones: Zone[] }>();
@@ -187,6 +204,7 @@ export function chartData(
     countdown = false,
     debug = false,
     markers = null,
+    highlight = null,
   }: ChartDataOptions = {},
 ): ChartData {
   // A negative second means nothing of that day is revealed yet: history only.
@@ -226,6 +244,7 @@ export function chartData(
     events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
     reactions: debug ? placeReactions(session.reactions, bars, upTo, timeframe * 60) : [],
     forming: open,
+    highlight: highlight && placeHighlight(highlight, bars, revealed.day, timeframe * 60),
     bubbles: markers ? groupBubbles(session.l3, session.icebergs, upTo, timeframe, markers) : [],
     markerLayout: markers ?? 'atPrice',
     strip: buildStrip(bars),

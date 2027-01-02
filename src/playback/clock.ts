@@ -82,6 +82,15 @@ export class SessionClock {
     this.pausedAt = null;
   }
 
+  /** Pauses with market time at exactly `sec`, even if the clock has run past it. */
+  holdAt(sec: number): void {
+    if (this.wallStart === null) return;
+    this.baseSec = sec;
+    this.wallStart = this.now();
+    this.pausedAt = this.wallStart;
+    this.pausedMs = 0;
+  }
+
   /** Market time in session seconds, with a fraction. It can run past the close. */
   marketSec(): number {
     if (this.wallStart === null) return this.baseSec;

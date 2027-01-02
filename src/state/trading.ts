@@ -21,6 +21,7 @@ import {
   type SavedPosition,
   type Trade,
 } from '../trading';
+import { DRILLS_KEY, SavedDrills } from '../training';
 import { usePlaybackStore } from './playback';
 import { useSessionStore } from './session';
 
@@ -57,7 +58,12 @@ export interface TradingView {
   runTrades: Trade[];
 }
 
+export type TradingLock = 'new' | 'all' | null;
+
 export interface TradingState extends TradingView {
+  /** Set by drills: 'new' blocks new orders, 'all' every trading action. */
+  lock: TradingLock;
+  setLock(lock: TradingLock): void;
   /** The last order that was refused, and why. */
   error: string | null;
   windowOpen: boolean;
@@ -125,6 +131,7 @@ const Backup = z.object({
   app: z.literal(APP),
   settings: z.record(z.string(), z.unknown()),
   trading: Saved,
+  drills: SavedDrills.optional(),
 });
 
 export function createTradingStore(
@@ -185,7 +192,14 @@ export function createTradingStore(
     };
 
     /** Runs a broker action, keeping a refusal to show. */
-    const act = (action: (broker: Broker) => void): boolean => {
+    const act = (action: (broker: Broker) => void, opens = false): boolean => {
+      const { lock } = get();
+      if (lock === 'all' || (lock === 'new' && opens)) {
+        set({
+          error: lock === 'all' ? 'Trading is off during practice' : 'Answer the drill first',
+        });
+        return false;
+      }
       if (!broker) {
         set({ error: 'Start the session first' });
         return false;
@@ -227,6 +241,8 @@ export function createTradingStore(
     return {
       ready: false,
       ...view(),
+      lock: null,
+      setLock: (lock) => set({ lock, error: null }),
       error: null,
       windowOpen: false,
       windowAt: { x: 60, y: 110 },
@@ -258,7 +274,7 @@ export function createTradingStore(
         act((b) => {
           b.open(legs, contracts, options);
           set({ contracts });
-        }),
+        }, true),
       close: (id, options) => void act((b) => void b.close(id, options)),
       cancel: (id) => void act((b) => b.cancel(id)),
       flatten: (id) => void act((b) => b.flatten(id)),
@@ -286,7 +302,8 @@ export function createTradingStore(
 
       async exportData() {
         const settings = (await storage.get(SETTINGS_KEY)) ?? {};
-        return JSON.stringify({ app: APP, settings, trading: snapshot() }, null, 2);
+        const drills = await storage.get(DRILLS_KEY);
+        return JSON.stringify({ app: APP, settings, trading: snapshot(), drills }, null, 2);
       },
       async importData(json) {
         if (!idle()) throw new Error('Stop the session first');
@@ -302,12 +319,14 @@ export function createTradingStore(
         set({ ready: false });
         await storage.set(SETTINGS_KEY, parsed.data.settings);
         await storage.set(KEY, parsed.data.trading);
+        await storage.set(DRILLS_KEY, parsed.data.drills);
       },
       async wipe() {
         if (!idle()) return;
         set({ ready: false });
         await storage.set(SETTINGS_KEY, undefined);
         await storage.set(KEY, undefined);
+        await storage.set(DRILLS_KEY, undefined);
       },
     };
   });

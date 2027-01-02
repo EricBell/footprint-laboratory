@@ -3,7 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarCache, type TickMultiplier, type Timeframe } from '../analytics';
 import { ChartEngine, chartData, tradeOverlay } from '../chart';
 import { RTH_LAST_SEC, RTH_SECONDS, formatPrice } from '../engine';
-import { usePlaybackStore, useSessionStore, useSettingsStore, useTradingStore } from '../state';
+import {
+  useDrillStore,
+  usePlaybackStore,
+  useSessionStore,
+  useSettingsStore,
+  useTradingStore,
+} from '../state';
 import {
   BottomBar,
   BubbleDialog,
@@ -19,9 +25,24 @@ import {
 const debug = new URLSearchParams(window.location.search).has('debug');
 
 export function ChartView() {
-  const session = useSessionStore((s) => s.session);
+  const liveSession = useSessionStore((s) => s.session);
   const playback = usePlaybackStore((s) => s.state);
-  const sec = usePlaybackStore((s) => s.sec);
+  const liveSec = usePlaybackStore((s) => s.sec);
+  const drill = useDrillStore((s) => s.current);
+  // A practice drill shows its own session; the live one waits, unchanged.
+  const practice = drill?.mode === 'practice' ? drill : null;
+  const session = practice ? practice.session : liveSession;
+  const sec = practice ? practice.drill.sec : liveSec;
+  const answered = drill !== null && drill.chosen !== null;
+  const highlight = useMemo(
+    () =>
+      drill && answered
+        ? { fromSec: drill.drill.fromSec, toSec: drill.drill.sec, price: drill.drill.price }
+        : null,
+    [drill, answered],
+  );
+  // `?debug` would give away an open drill.
+  const shading = debug && (drill === null || answered);
   const footprint = useSettingsStore((s) => s.footprint);
   const layers = useSettingsStore((s) => s.layers);
   const indicators = useSettingsStore((s) => s.indicators);
@@ -41,7 +62,7 @@ export function ChartView() {
   const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
   const markers = layers.orderFlow ? layers.markerLayout : null;
   const cache = useMemo(() => (session ? new BarCache(session.tape) : null), [session]);
-  const playing = playback === 'running' || playback === 'paused';
+  const playing = !practice && (playback === 'running' || playback === 'paused');
   const data = useMemo(
     () =>
       session && cache
@@ -49,10 +70,10 @@ export function ChartView() {
             session,
             timeframe,
             { day: 0, sec },
-            { cache, tickMult, emaPeriod, debug, markers, countdown: playing },
+            { cache, tickMult, emaPeriod, debug: shading, markers, highlight, countdown: playing },
           )
         : null,
-    [session, cache, timeframe, tickMult, emaPeriod, markers, sec, playing],
+    [session, cache, timeframe, tickMult, emaPeriod, shading, markers, highlight, sec, playing],
   );
   /** What the chart last showed: a new session or timeframe resets the view. */
   const shown = useRef<{ cache: BarCache; timeframe: Timeframe } | null>(null);
@@ -92,8 +113,12 @@ export function ChartView() {
   const runTrades = useTradingStore((s) => s.runTrades);
   const symbol = session?.symbol;
   useEffect(() => {
-    if (symbol) engine.current?.setTrades(tradeOverlay(symbol, positions, runTrades));
-  }, [symbol, positions, runTrades]);
+    if (!symbol) return;
+    const overlay = practice
+      ? { marks: [], lines: [] }
+      : tradeOverlay(symbol, positions, runTrades);
+    engine.current?.setTrades(overlay);
+  }, [symbol, positions, runTrades, practice]);
 
   // A marker that a new layout, timeframe or session no longer has just closes.
   const openBubble = data?.bubbles.find((b) => b.key === picked?.key) ?? null;
@@ -119,7 +144,8 @@ export function ChartView() {
   const last = data?.bars.at(-1)?.close;
   const previousClose = session?.days.at(-2)?.close;
   // 09:30:00 before the start; 16:00:00 once the last second has played out.
-  const clockSec = playback === 'ended' && sec === RTH_LAST_SEC ? RTH_SECONDS : Math.max(0, sec);
+  const clockSec =
+    !practice && playback === 'ended' && sec === RTH_LAST_SEC ? RTH_SECONDS : Math.max(0, sec);
 
   return (
     <div className="screen">
@@ -144,6 +170,7 @@ export function ChartView() {
             tickSize={data?.tickSize ?? 0}
           />
         </div>
+        {practice && <div className="practice-banner">PRACTICE · not your session</div>}
         <ChartButtons chart={chart} autoFit={autoFit} />
         {openBubble && picked && data && (
           <BubbleDialog

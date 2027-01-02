@@ -31,6 +31,8 @@ export const theme = {
   iceberg: '#4be3f5',
   icebergFill: '#10363f',
   cross: '#a1a1aa',
+  /** The candles of an answered drill. */
+  highlight: '#ffb74d',
   /** The `?debug` event spans. */
   debug: '#8ab4ff',
   /** The `?debug` level-reaction spans. */

@@ -17,6 +17,7 @@ import {
   drawCells,
   drawEvents,
   drawGrid,
+  drawHighlight,
   drawOverlays,
   drawStrip,
   drawTrades,
@@ -419,6 +420,7 @@ export class ChartEngine {
     drawOverlays(frame, this.lines);
     this.bubbles = drawBubbles(frame, frame.data.markerLayout, this.selected);
     drawTrades(frame, this.trades);
+    drawHighlight(frame);
     drawEvents(frame);
     ctx.restore();
     drawAxes(frame);
