@@ -56,6 +56,8 @@ const TIME_AXIS_HEIGHT = 28;
 /** Empty share of the plot above the highest visible price and below the lowest. */
 const TOP_PADDING = 0.11;
 const BOTTOM_PADDING = 0.1;
+/** Room under the header for the UA / EXH tags of the highest candle. CSS pixels. */
+const HEADER_GAP = 16;
 const WHEEL_ZOOM_SPEED = 0.0015;
 const WHEEL_LINE_PX = 16;
 
@@ -112,6 +114,8 @@ export class ChartEngine {
   private bubbles: BubbleRect[] = [];
   private eventLabels: EventLabel[] = [];
   private selected: string | null = null;
+  /** CSS pixels the header covers at the top of the plot. */
+  private headerHeight = 0;
   private trades: TradeOverlay = { marks: [], lines: [] };
   /** True while the view moves along with the newest bar (the Live button). */
   private follow = true;
@@ -136,6 +140,11 @@ export class ChartEngine {
       this.observer.observe(canvas, { box: 'device-pixel-content-box' });
     } catch {
       this.observer.observe(canvas);
+    }
+
+    // The canvas doesn't redraw by itself when a web font arrives.
+    for (const weight of ['', 'bold ']) {
+      void document.fonts?.load(`${weight}12px ${theme.font}`).then(() => this.requestRender());
     }
 
     const { signal } = this.listeners;
@@ -187,6 +196,13 @@ export class ChartEngine {
 
   setTrades(trades: TradeOverlay): void {
     this.trades = trades;
+    this.requestRender();
+  }
+
+  /** Auto-fit keeps prices below this much of the plot's top. */
+  setHeaderHeight(height: number): void {
+    if (height === this.headerHeight) return;
+    this.headerHeight = height;
     this.requestRender();
   }
 
@@ -460,7 +476,11 @@ export class ChartEngine {
     if (!range) return null;
     const scale: PriceScale = {
       ...range,
-      top: plotHeight * TOP_PADDING,
+      // Never more than a third, however small the window.
+      top: Math.max(
+        plotHeight * TOP_PADDING,
+        Math.min(plotHeight / 3, (this.headerHeight + HEADER_GAP) * dpr),
+      ),
       bottom: plotHeight * (1 - BOTTOM_PADDING),
     };
 

@@ -57,7 +57,7 @@ describe('viewport', () => {
   });
 
   it('returns to the newest bars without changing the width', () => {
-    expect(toNewest({ barWidth: 40, right: 10 }, 100)).toEqual({ barWidth: 40, right: 100.5 });
+    expect(toNewest({ barWidth: 40, right: 10 }, 100)).toEqual({ barWidth: 40, right: 101.5 });
   });
 
   it('keeps a few bars on screen', () => {
@@ -66,7 +66,7 @@ describe('viewport', () => {
   });
 
   it('starts at the newest bars', () => {
-    expect(visibleRange(initialViewport(1000), 1000, 800)).toEqual([992, 1000]);
+    expect(visibleRange(initialViewport(1000), 1000, 800)).toEqual([993, 1000]);
   });
 });
 

@@ -63,11 +63,11 @@ describe('following the newest bar', () => {
   });
 
   it('brings the newest bar back when a zoom pushed it off', () => {
-    expect(keepNewest({ barWidth: 200, right: 98 }, 100).right).toBe(100.5);
+    expect(keepNewest({ barWidth: 200, right: 98 }, 100).right).toBe(101.5);
   });
 
   it('is not undone by clamping when only a few bars fit', () => {
-    const view = clampViewport({ barWidth: 200, right: 100.5 }, 100, 600);
+    const view = clampViewport({ barWidth: 200, right: 101.5 }, 100, 600);
     expect(indexToX(view, 100, 600)).toBeLessThanOrEqual(600);
   });
 

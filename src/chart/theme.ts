@@ -7,6 +7,9 @@ export const theme = {
   /** Date labels on the time axis. */
   axisTextStrong: '#e4e4e7',
   up: '#43c592',
+  /** Behind the last price. */
+  tagUp: '#14382e',
+  tagDown: '#451f27',
   down: '#e26678',
   volumeUp: '#15413e',
   volumeDown: '#5a2525',
@@ -38,5 +41,5 @@ export const theme = {
   /** The `?debug` level-reaction spans. */
   debugLevel: '#ffb86b',
   watermark: 'rgba(255, 255, 255, 0.05)',
-  font: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  font: "'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } as const;

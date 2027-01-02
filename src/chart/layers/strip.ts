@@ -36,7 +36,7 @@ export function drawStrip(f: Frame): void {
   ctx.beginPath();
   ctx.rect(0, f.plotHeight + dpr, f.plotWidth, f.stripHeight - dpr);
   ctx.clip();
-  ctx.font = `${11 * dpr}px ${theme.font}`;
+  ctx.font = `600 ${11 * dpr}px ${theme.font}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   for (let i = f.from; i < f.to; i++) {

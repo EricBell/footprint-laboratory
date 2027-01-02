@@ -37,6 +37,7 @@ export function TopBar({
   return (
     <header className="ttg-bar ttg-top">
       <Stub className="ttg-button outlined">
+        <span className="symbol-badge" />
         <b>{symbol}</b>
         <Icon name="search" />
       </Stub>
@@ -62,7 +63,11 @@ export function TopBar({
       <Stub className="ttg-button outlined">
         <Icon name="layers" />
         Footprint
+        <span className="chevron">
+          <Icon name="right" />
+        </span>
       </Stub>
+      <span className="divider" />
       <span className={`live-badge ${replay ? 'paused' : playback}`}>
         ● {replay ? 'REPLAY' : BADGE[playback]}
       </span>
