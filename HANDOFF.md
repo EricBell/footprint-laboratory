@@ -1,12 +1,12 @@
 # Footprint Lab — Architecture Handoff
 
-This is the build plan for the Footprint Lab. It turns the requirements into an architecture that someone (a person or a Claude session) can start building from.
+This was the build plan for the Footprint Lab, and all 23 chunks of it are built. Read **Current state** first. The numbered sections are the design; where they differ from the **As built** notes or the code, those win.
 
-- **Source requirements:** `C:\Users\Eric\Documents\Footprint_Lab_Requirements_v4.odt` (in WSL: `/mnt/c/Users/Eric/Documents/Footprint_Lab_Requirements_v4.odt`). It has 8 figures. Figure 1 (the SPY 3min chart), Figure 6 (Footprint Settings) and Figure 7 (a candle as it develops) are the main visual references.
+- **Source requirements:** `C:\Users\Eric\Documents\Footprint_Lab_Requirements_v4.odt` (in WSL: `/mnt/c/Users/Eric/Documents/Footprint_Lab_Requirements_v4.odt`; a copy is in the repository root). It has 8 figures. Figure 1 (the SPY 3min chart), Figure 6 (Footprint Settings) and Figure 7 (a candle as it develops) are the main visual references.
 - **Figures:** the 8 figures are in `docs/reference/`, so the .odt is not needed to check the look. (It was not reachable from the Linux machine used for chunks 05–09.)
 - **Workflow rule:** for every feature or fix, open a GitHub issue first, **wait for the user's approval**, then implement on a branch and commit (`Fixes #N`). Push, open a PR and merge only when the user asks. The issue lists the choices made ("change before approving"). Before pushing, mark the work done here and in the plan's status table, on the same branch.
 
-## Current state (2026-12-30)
+## Current state (2027-01-02)
 
 | Done and merged | Issue |
 |---|---|
@@ -35,21 +35,28 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Chunk 23: Fidelity and platform pass | #79 |
 | Stops and targets that could not work are refused | #73 |
 
-- **In progress:** nothing.
-- **Next:** the plan is complete. Open: the ★ checkpoint of chunk 23 (the user runs `start.cmd` on Windows 11 and does a final review). The ★ checkpoint of chunk 22 (the user reviews a replay) is open. Iceberg tuning (#66) waits on real platform samples. The user passed the ★ checkpoint of chunk 20 (entry, stop, target and Flatten). 
+- **In progress:** nothing. `master` is merged and CI passes.
+- **Next:** nothing approved is left to build. The plan (`IMPLEMENTATION_PLAN.md`) is complete.
+- **★ Checkpoints:**
+  - Chunk 20 (trade a session): passed.
+  - Chunk 22 (review a replay): open.
+  - Chunk 23 (run `start.cmd` on Windows 11, final review): open. CI shows that `start.cmd` serves the app, not how it looks or behaves on the user's machine.
+- **Never reproduced:** a correctly placed SPY stop that did not fire (noted on #73). A level typed on the Positions tab without pressing Set would explain it; the tab now says "Not set yet".
 - **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
 - **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
-- **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
+- **Open issues, on hold:** volume calibration against real charts (#31) and iceberg tuning (#66), both waiting on real samples; case replay from a chart image (#34), not approved.
+- **Ideas with no issue yet:** the crosshair with price and date tags shown in the figures (noted on #79).
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
-- **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
+- **Trying things out:** pick 30× in the lab panel to reach later market time quickly; **Drill now** shows an event without waiting; add `?debug` to the address to see them all.
+- **Checking in a browser:** the user often has the app running on port 5173 with saved data. Leave it running and use another port (`npx vite --port 5199 --strictPort --bypass-lock`), which has its own storage.
+- **Checks:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:screen`. The 2 s generation budget is timed only in CI on Linux.
 - **Generator version:** 0.7.0.
 - **App version:** 1.9.1 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
-  - The info row and tags can cover the highest candles.
-  - NL3 and marker layout control the order-flow markers.
-  - A few SUP/RES pairs sit $0.03–0.04 apart. The ORH and level labels can cover candles older than the newest one.
+  - A few SUP/RES pairs sit $0.03–0.04 apart.
+  - A page reload during a session leaves no history record.
   - Iceberg and exhaustion candles tag EXH on about 30% of highs and lows (about 17% elsewhere); the overall rate is in range.
 - **As built (chunks 10–12, where it adds to the sections below):**
   - `playback/`: `SessionClock` and `PlaybackController`; subscribers run in the stages bars → fills → drills → view. `state/playback.ts` owns the controller and resets on a session load.
@@ -195,6 +202,8 @@ If matching SpreadLab's stack matters more than the points above, a FastAPI engi
 
 ## 3. Repository layout
 
+The layout as planned. Some names differ in the code; `OVERVIEW.md` lists the directories as they are.
+
 ```
 footprint-laboratory/
   package.json  vite.config.ts  tsconfig.json  start.sh  start.cmd
@@ -229,7 +238,7 @@ footprint-laboratory/
     trading/
       account.ts orders.ts fills.ts pnl.ts
     training/
-      drills.ts questions.ts explanations.ts replay.ts
+      drills.ts explanations.ts records.ts history.ts
     persistence/
       db.ts exportImport.ts
     chart/                   # Canvas renderer. Not React.
@@ -470,12 +479,12 @@ The user's rule (#69): an underlying above $50 is traded through its options, ot
 
 ## 11. Training (R20, R21, R26)
 
-- **Drill scheduler:** when drills are on, for each `drillable` event whose `revealSec` is reached, pause the clock. A minimum gap applies (proposed: at least 10 market minutes between drills, at most about 8 per session).
+- **Drill scheduler:** when drills are on, for each `drillable` event whose `revealSec` is reached, pause the clock. At least 10 market minutes between drills and at most 8 per session (#75). **Drill now** asks about another session at any time.
 - **Question (v1):** "What is happening near $X?" Choices are Absorption, Exhaustion, Iceberg defense, Breakout, Nothing notable. "Nothing notable" drills are added at random times with no event, so you can't learn that every pause means something.
 - **After you answer:** show right or wrong and an explanation filled in from the event's `facts` (e.g., "Sellers hit 738.40 with 45.2K shares over 90 s, delta −31K, but price didn't drop a tick"). The relevant candles are highlighted. Then Resume.
 - **Crosses:** explanation templates must never cite a cross as the reason. A unit test checks the templates.
 - **Replay:** pick a finished session from history. Its seed regenerates exactly the same market. Overlays: event spans (shaded time×price boxes with type labels) and your trades (entry/exit arrows plus a P&L tag), and the drill answers appear as markers.
-- **Records:** `SessionRecord { seed, symbol, generatorVersion, startedAt, endedSec, trades[], drillAnswers[], finalPnL }` in IndexedDB.
+- **Records:** `SessionRecord { id, seed, symbol, date, generatorVersion, endSec, trades[], answers[] }` in IndexedDB, the latest 100 (`training/history.ts`).
 
 ---
 
@@ -514,7 +523,7 @@ Adding TSLA means writing `tsla.json` (the registry picks it up) and tuning the 
 - **Rule fixtures:** hand-built bars that check each rule in 6.2, including the Figure 1 examples (14:15 EXH, 14:21 imbalance 16.4K vs 4.1K, Max − Min arithmetic).
 - **Calibration:** run 50 seeds and check the 5.2 ranges.
 - **Trading:** fill rules, short P&L, catch-up after a 10-minute gap (stops trigger in order).
-- **Later:** a Playwright screenshot of a fixed seed and time, compared by eye with Figure 1 and then used as a regression baseline.
+- **Screenshot:** one Playwright picture of session 1 at 14:29:14 (`e2e/`), with its baseline made on Linux.
 
 ---
 
@@ -545,11 +554,11 @@ New questions from this plan. The proposed default is used if left unanswered:
 
 | # | Question | Proposed default |
 |---|---|---|
-| 1 | Replay runs in real time only, so a full day takes 6.5 h. Allow jumping to the next event or trade in replay? | Yes, "jump to next mark" in replay only. Live sessions stay real time |
+| 1 | Allow jumping to the next event or trade in replay? | **Decided (#77): yes**, Next mark, in replay only. Live sessions have speeds 0.5× to 30× (#30) |
 | 2 | Pause automatically when the tab is hidden or the PC sleeps? | **Decided (chunk 10): no.** The clock catches up |
-| 3 | Buying power | 4× equity intraday |
-| 4 | Commissions | $0, configurable |
-| 5 | Limit-order fill rule | Trade-through, or at-price after the queue volume is used up (section 10) |
+| 3 | Buying power | **Decided (#69): cash**, no margin |
+| 4 | Commissions | **Decided (chunk 19):** $0, configurable |
+| 5 | Limit-order fill rule | **Decided (chunk 19):** when the quote reaches the limit |
 | 6 | Drill frequency | **Decided (#75):** at most 8 per session, at least 10 market minutes apart, about 1 in 4 a decoy |
 | 7 | Start a session later than 09:30? | **Decided (chunk 11): no picker.** Always 09:30 |
 | 8 | Swing reversal size for S/R hits | **Decided (chunk 15): 20 ticks** (SPY); 10 gave far too many levels |
