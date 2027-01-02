@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ema, openingRangeHigh, vwapBySecond } from '../../src/analytics';
+import { ema, openingRange, vwapBySecond } from '../../src/analytics';
 import { chartData } from '../../src/chart/data';
 import { clockToSec, generateSession, getSymbolConfig } from '../../src/engine';
 
@@ -36,26 +36,29 @@ describe('VWAP', () => {
   });
 });
 
-describe('opening range high', () => {
-  const high = (sec: number) => Math.max(...rows(sec).map((r) => r.price));
+describe('opening range', () => {
+  const range = (sec: number, complete: boolean) => {
+    const prices = rows(sec).map((r) => r.price);
+    return { high: Math.max(...prices), low: Math.min(...prices), complete };
+  };
   const end = clockToSec('09:45');
 
-  it('forms until 09:45 and then stays the high of 09:30:00 to 09:44:59', () => {
-    expect(openingRangeHigh(tape, 0, -1)).toBeNull();
-    expect(openingRangeHigh(tape, 0, 100)).toEqual({ price: high(100), complete: false });
-    expect(openingRangeHigh(tape, 0, end - 1)).toEqual({ price: high(end - 1), complete: false });
-    const fixed = { price: high(end - 1), complete: true };
-    expect(openingRangeHigh(tape, 0, end)).toEqual(fixed);
-    expect(openingRangeHigh(tape, 0, clockToSec('15:00'))).toEqual(fixed);
+  it('forms until 09:45 and then stays that of 09:30:00 to 09:44:59', () => {
+    expect(openingRange(tape, 0, -1)).toBeNull();
+    expect(openingRange(tape, 0, 100)).toEqual(range(100, false));
+    expect(openingRange(tape, 0, end - 1)).toEqual(range(end - 1, false));
+    const fixed = range(end - 1, true);
+    expect(openingRange(tape, 0, end)).toEqual(fixed);
+    expect(openingRange(tape, 0, clockToSec('15:00'))).toEqual(fixed);
   });
 });
 
 describe('indicators in the chart data', () => {
   const at = (sec: number) => chartData(session, 3, { day: 0, sec });
 
-  it('has no VWAP or ORH before the start, and an EMA from the history', () => {
+  it('has no VWAP or opening range before the start, and an EMA from the history', () => {
     const data = at(-1);
-    expect(data.orh).toBeNull();
+    expect(data.openingRange).toBeNull();
     expect(data.vwap.every((v) => v === null)).toBe(true);
     expect(data.ema).toHaveLength(data.bars.length);
   });

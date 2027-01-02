@@ -8,12 +8,12 @@ import {
   findZones,
   groupBubbles,
   nearestZones,
-  openingRangeHigh,
+  openingRange,
   vwapBySecond,
   type Bar,
   type Bubble,
   type MarkerLayout,
-  type OpeningRangeHigh,
+  type OpeningRange,
   type Revealed,
   type ShownZone,
   type StripCell,
@@ -43,8 +43,8 @@ export interface ChartData {
   ema: number[];
   /** VWAP at each of today's bars, in ticks; null on history bars. */
   vwap: (number | null)[];
-  /** Today's opening range high; null before the first trade. */
-  orh: OpeningRangeHigh | null;
+  /** Today's opening range; null before the first trade. */
+  openingRange: OpeningRange | null;
   /** The support and resistance levels nearest the last price, ascending. */
   /**
    * The support and resistance zones nearest the last price, ascending. With
@@ -244,7 +244,7 @@ export function chartData(
         ? (vwap[Math.min(bar.startSec + timeframe * 60 - 1, revealed.sec)] as number)
         : null,
     ),
-    orh: started ? openingRangeHigh(session.tape, revealed.day, revealed.sec) : null,
+    openingRange: started ? openingRange(session.tape, revealed.day, revealed.sec) : null,
     zones: (price === undefined ? [] : nearestZones(zonesAt(cache, upTo, mult, config), price)).map(
       (zone) =>
         debug

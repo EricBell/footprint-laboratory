@@ -35,6 +35,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 | Chunk 23: Fidelity and platform pass | #79 |
 | Stops and targets that could not work are refused | #73 |
 | Crosshair with price and date tags | #83 |
+| Opening range low (ORL) line | #85 |
 
 - **In progress:** nothing. `master` is merged and CI passes.
 - **Next:** nothing approved is left to build. The plan (`IMPLEMENTATION_PLAN.md`) is complete.
@@ -52,7 +53,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 - **Checking in a browser:** the user often has the app running on port 5173 with saved data. Leave it running and use another port (`npx vite --port 5199 --strictPort --bypass-lock`), which has its own storage.
 - **Checks:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:screen`. The 2 s generation budget is timed only in CI on Linux.
 - **Generator version:** 0.7.0.
-- **App version:** 1.10.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **App version:** 1.11.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
@@ -105,7 +106,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
   - A mitigated zone stays, ending at the candle that crossed it. A zone from the forming candle is fainter and can disappear.
   - Profile mode is bid and ask bars around a center line, with no numbers.
 - **As built (chunk 14):**
-  - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH is faint and labeled `ORH forming` until 09:45.
+  - EMA runs across the history days into today; VWAP is today only, from exact tape prices. ORH and ORL (#85) are faint and labeled `ORH forming` / `ORL forming` until 09:45.
   - The lines don't affect auto-fit. The ORH label moves left of the newest bar rather than cover it.
   - A removed tag leaves a `+ EMA` / `+ VWAP` chip. Indicator choices are saved; Reset to Defaults leaves them alone.
 - **As built (chunk 15):**
@@ -396,7 +397,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 ### 6.3 Indicators (R9, R13)
 - **EMA(9):** on the closes of the selected timeframe. The forming bar uses its current close, so the line's last point moves live.
 - **VWAP:** Σ(price × vol)/Σvol over day 0 RTH, exact from the tape.
-- **ORH:** max high from 09:30:00–09:44:59. Drawn from 09:45 on (before that, shown as forming).
+- **ORH / ORL:** max high and min low from 09:30:00–09:44:59. Drawn from 09:45 on (before that, shown as forming).
 - **Support / resistance zones (#62):** from closed 3-minute candles over all history days plus the revealed session, whatever timeframe is shown.
   1. A candle with a wick of at least `wickMinTicks` is a touch at that wick's end.
   2. The **touch line** is where the most wicks end (within `levelHitTolerance`). The zone runs from it to the median body edge of those candles, its width held between `zoneMinTicks` and `zoneMaxTicks`.
@@ -432,7 +433,7 @@ On a forming bar these marks are recomputed every second, so the gold box moves 
 ## 8. Chart renderer
 
 - One `<canvas>` for the plot, the price axis and the strip, sized for devicePixelRatio. `ChartEngine` owns the viewport (bar width, right-edge bar index, price range, auto/log/% modes) and draws its layers in order:
-  `grid → volumeBars (behind candles) → watermark → candle bodies/wicks → cells → tags(UA/EXH) → zones → overlays (EMA, VWAP, SUP/RES/ORH lines + labels) → bubbles → replay marks → crosshair → price axis (last-price tag + countdown) → strip → time axis`.
+  `grid → volumeBars (behind candles) → watermark → candle bodies/wicks → cells → tags(UA/EXH) → zones → overlays (EMA, VWAP, SUP/RES/ORH/ORL lines + labels) → bubbles → replay marks → crosshair → price axis (last-price tag + countdown) → strip → time axis`.
 - Redraw on data ticks (1 Hz) and on interaction (pointer, wheel, buttons) through rAF. There is no continuous 60 fps loop. Draw only the visible bars.
 - **Cell display modes:** *Bid×Ask* draws two numbers with shaded bars proportional to row max (as in Figure 7). *Delta* draws one signed number. *Volume* draws a histogram bar plus the total. *Profile* draws bid/ask bars around a center line, without numbers.
 - **Number format:** `336`, `4.5K`, `130.0K`, `1.1M`, `-` for 0, signed in the strip (`+147.4K`).

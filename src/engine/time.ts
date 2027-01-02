@@ -18,7 +18,7 @@ export const RTH_LAST_SEC = RTH_SECONDS - 1;
 /** The intraday volume curve has one entry per 15-minute bucket. */
 export const VOLUME_BUCKET_SECONDS = 15 * 60;
 export const VOLUME_BUCKETS = RTH_SECONDS / VOLUME_BUCKET_SECONDS; // 26
-/** End of the opening range used by ORH: 09:30:00–09:44:59. */
+/** End of the opening range used by ORH and ORL: 09:30:00–09:44:59. */
 export const OPENING_RANGE_SECONDS = 15 * 60;
 
 /** Fixed display offset for ET; good enough for synthetic data (HANDOFF §7). */
