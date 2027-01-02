@@ -18,6 +18,8 @@ export interface PlaybackStore {
   pause(): void;
   resume(): void;
   stop(): void;
+  /** Plays on to `sec` at once and pauses there, starting first if need be. */
+  jumpTo(sec: number): void;
   /**
    * Called with each new run's controller before it starts, to subscribe to it.
    * The run ends (`onState`) when it is stopped or another session is loaded.
@@ -70,6 +72,11 @@ export function createPlaybackStore(
     pause: () => controller?.pause(),
     resume: () => controller?.resume(),
     stop: () => controller?.stop(),
+    jumpTo(sec) {
+      const { state } = get();
+      if (state === 'idle' || state === 'ended') get().start();
+      controller?.jumpTo(sec);
+    },
   }));
 
   sessions.subscribe((next, previous) => {

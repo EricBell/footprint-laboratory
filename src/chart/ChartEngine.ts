@@ -18,12 +18,14 @@ import {
   drawEvents,
   drawGrid,
   drawHighlight,
+  drawNotes,
   drawOverlays,
   drawStrip,
   drawTrades,
   drawVolumeBars,
   drawWatermark,
   drawZones,
+  type EventLabel,
   type Frame,
   type ShownLines,
 } from './layers';
@@ -74,6 +76,8 @@ export interface ChartEvents {
   onTickMult?: (mult: TickMultiplier) => void;
   /** A click: on a marker, or (null) anywhere else. */
   onBubble?: (click: { key: string; x: number; y: number } | null) => void;
+  /** A click on an event's name. */
+  onEvent?: (id: number) => void;
 }
 
 type DragTarget = 'plot' | 'priceAxis' | 'timeAxis';
@@ -106,6 +110,7 @@ export class ChartEngine {
   } | null = null;
   /** Where the markers were last drawn, in device pixels. */
   private bubbles: BubbleRect[] = [];
+  private eventLabels: EventLabel[] = [];
   private selected: string | null = null;
   private trades: TradeOverlay = { marks: [], lines: [] };
   /** True while the view moves along with the newest bar (the Live button). */
@@ -337,7 +342,9 @@ export class ChartEngine {
     if (!drag) {
       const target = this.targetAt(e);
       this.canvas.style.cursor =
-        target === 'plot' && this.bubbleUnder(e) ? 'pointer' : HOVER_CURSOR[target];
+        target === 'plot' && (this.bubbleUnder(e) || this.eventUnder(e))
+          ? 'pointer'
+          : HOVER_CURSOR[target];
       return;
     }
     const dx = e.clientX - drag.x;
@@ -374,9 +381,19 @@ export class ChartEngine {
     return bubbleAt(this.bubbles, e.offsetX * this.dpr, e.offsetY * this.dpr);
   }
 
+  private eventUnder(e: MouseEvent) {
+    const x = e.offsetX * this.dpr;
+    const y = e.offsetY * this.dpr;
+    return this.eventLabels.find(
+      (l) => x >= l.x && x <= l.x + l.width && y >= l.y && y <= l.y + l.height,
+    );
+  }
+
   private onClick(e: PointerEvent): void {
     const { drag } = this;
     if (!drag || drag.target !== 'plot' || drag.travel >= CLICK_PX) return;
+    const event = this.eventUnder(e);
+    if (event) this.events.onEvent?.(event.id);
     const bubble = this.bubbleUnder(e);
     this.events.onBubble?.(bubble && { key: bubble.key, x: e.offsetX, y: e.offsetY });
   }
@@ -404,6 +421,7 @@ export class ChartEngine {
     ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     this.bubbles = [];
+    this.eventLabels = [];
     const frame = this.frame();
     if (!frame) return;
     ctx.save();
@@ -421,7 +439,8 @@ export class ChartEngine {
     this.bubbles = drawBubbles(frame, frame.data.markerLayout, this.selected);
     drawTrades(frame, this.trades);
     drawHighlight(frame);
-    drawEvents(frame);
+    this.eventLabels = drawEvents(frame);
+    drawNotes(frame);
     ctx.restore();
     drawAxes(frame);
     drawStrip(frame);

@@ -3,7 +3,13 @@
  * last second of an event's signature; a decoy stops in a quiet stretch.
  * Nothing here changes the market: it only reads the session.
  */
-import { substream, type EventType, type SessionData, type Tick } from '../engine';
+import {
+  substream,
+  type EventType,
+  type MarketEvent,
+  type SessionData,
+  type Tick,
+} from '../engine';
 
 export type Answer = EventType | 'nothing';
 
@@ -52,22 +58,22 @@ const DECOY_TRIES = 500;
 /** A whole number in `min..max`, both included. */
 type Pick = (min: number, max: number) => number;
 
-function eventDrills(session: SessionData): Drill[] {
-  return session.events
-    .filter((e) => e.drillable)
-    .map((e) => {
-      const side = session.icebergs.find((i) => i.eventId === e.id)?.side;
-      return {
-        sec: e.revealSec,
-        fromSec: e.startSec,
-        price: e.price,
-        answer: e.type,
-        facts: e.facts,
-        direction: e.direction,
-        ...(side ? { side } : {}),
-      };
-    });
+/** What there is to say about one logged event. */
+export function eventDrill(session: SessionData, event: MarketEvent): Drill {
+  const side = session.icebergs.find((i) => i.eventId === event.id)?.side;
+  return {
+    sec: event.revealSec,
+    fromSec: event.startSec,
+    price: event.price,
+    answer: event.type,
+    facts: event.facts,
+    direction: event.direction,
+    ...(side ? { side } : {}),
+  };
 }
+
+const eventDrills = (session: SessionData) =>
+  session.events.filter((e) => e.drillable).map((e) => eventDrill(session, e));
 
 /** True if no event, level reaction or resting order touches these seconds of today. */
 export function isQuiet(session: SessionData, fromSec: number, toSec: number): boolean {

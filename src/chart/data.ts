@@ -58,6 +58,8 @@ export interface ChartData {
   events: PlacedSpan[];
   /** What price did at levels so far, also for `?debug` only. */
   reactions: PlacedReaction[];
+  /** Drill answers, in a replay. */
+  notes: { index: number; price: number; text: string; right: boolean }[];
   /** The candles a drill was about, once it is answered. */
   highlight: { from: number; to: number; price: number } | null;
   symbol: string;
@@ -73,6 +75,7 @@ export interface ChartData {
 
 /** An event on the bars revealed so far. */
 export interface PlacedSpan {
+  id: number;
   type: MarketEvent['type'];
   direction: MarketEvent['direction'];
   price: number;
@@ -120,6 +123,7 @@ function placeEvents(
   barSeconds: number,
 ): PlacedSpan[] {
   return placer(events, bars, upTo, barSeconds).map(({ span: e, at }) => ({
+    id: e.id,
     type: e.type,
     direction: e.direction,
     price: e.price,
@@ -165,6 +169,10 @@ export interface ChartDataOptions {
   /** Ticks per footprint row; the symbol's default if not given. */
   tickMult?: TickMultiplier;
   emaPeriod?: number;
+  /** Today's events only, as a replay shows them. */
+  answerKey?: boolean;
+  /** Today's notes, shown once their second is reached. */
+  notes?: readonly { sec: number; price: number; text: string; right: boolean }[];
   /** Include the event spans (`?debug`). */
   debug?: boolean;
   /** Show the time left in the current bar. */
@@ -205,6 +213,8 @@ export function chartData(
     debug = false,
     markers = null,
     highlight = null,
+    answerKey = false,
+    notes = [],
   }: ChartDataOptions = {},
 ): ChartData {
   // A negative second means nothing of that day is revealed yet: history only.
@@ -241,7 +251,20 @@ export function chartData(
           ? { ...zone, strength: zone.hits >= config.levelReactions.major.hits ? 'major' : 'minor' }
           : zone,
     ),
-    events: debug ? placeEvents(session.events, bars, upTo, timeframe * 60) : [],
+    events:
+      debug || answerKey
+        ? placeEvents(
+            answerKey ? session.events.filter((e) => e.day === revealed.day) : session.events,
+            bars,
+            upTo,
+            timeframe * 60,
+          )
+        : [],
+    notes: notes.flatMap(({ sec, ...note }) => {
+      const start = sec - (sec % (timeframe * 60));
+      const index = bars.findIndex((bar) => bar.day === revealed.day && bar.startSec === start);
+      return sec <= revealed.sec && index >= 0 ? [{ ...note, index }] : [];
+    }),
     reactions: debug ? placeReactions(session.reactions, bars, upTo, timeframe * 60) : [],
     forming: open,
     highlight: highlight && placeHighlight(highlight, bars, revealed.day, timeframe * 60),

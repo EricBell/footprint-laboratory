@@ -47,7 +47,11 @@ export function AccountTab() {
           disabled={live || amount === undefined}
           onClick={() => {
             const value = Math.round((amount as number) * 100);
-            if (window.confirm(`Start over with ${formatMoney(value)}? Trade history is erased.`)) {
+            if (
+              window.confirm(
+                `Start over with ${formatMoney(value)}? Trade and session history are erased.`,
+              )
+            ) {
               reset(value);
             }
           }}
@@ -81,7 +85,7 @@ export function AccountTab() {
           type="button"
           disabled={live}
           onClick={async () => {
-            if (!window.confirm('Erase the account, trades and settings?')) return;
+            if (!window.confirm('Erase the account, trades, history and settings?')) return;
             await store.wipe();
             window.location.reload();
           }}

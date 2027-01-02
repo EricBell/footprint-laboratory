@@ -424,5 +424,5 @@ After chunk 11, the three branches (settings 12–13, indicators 14–15, market
 | 19 Trading core | #69 | Done |
 | 20 Trading UI + persistence ★ | #71 | Done |
 | 21 Drills | #75 | Done |
-| 22 Session records + replay ★ | — | Not started |
+| 22 Session records + replay ★ | #77 | Done |
 | 23 Fidelity + platform ★ | — | Not started |

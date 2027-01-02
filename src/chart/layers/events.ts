@@ -1,7 +1,7 @@
 /**
  * The answer key drawn over the chart, for tuning events and level reactions by
  * eye (`?debug`).
- * The trainee never sees it.
+ * The trainee sees the events only in a replay.
  */
 import { priceToY } from '../scales';
 import { theme } from '../theme';
@@ -16,7 +16,17 @@ const NAMES = {
 
 const OUTCOMES = { hold: 'HELD', false_break: 'FALSE BREAK', breakout: 'BROKE' } as const;
 
-export function drawEvents(f: Frame): void {
+/** Where an event's name was written, in device pixels, for clicks. */
+export interface EventLabel {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function drawEvents(f: Frame): EventLabel[] {
+  const labels: EventLabel[] = [];
   const { ctx, dpr } = f;
   ctx.save();
   ctx.font = `bold ${10 * dpr}px ${theme.font}`;
@@ -38,7 +48,16 @@ export function drawEvents(f: Frame): void {
     const arrow = event.direction === 'up' ? '▲' : '▼';
     // Staggered, so neighbors don't write over each other.
     const y = f.plotHeight - (12 + 14 * (n % 2)) * dpr;
-    ctx.fillText(`${NAMES[event.type]} ${arrow}`, left + 3 * dpr, y);
+    const text = `${NAMES[event.type]} ${arrow}`;
+    ctx.fillText(text, left + 3 * dpr, y);
+    const { width } = ctx.measureText(text);
+    labels.push({
+      id: event.id,
+      x: left,
+      y: y - 8 * dpr,
+      width: width + 6 * dpr,
+      height: 16 * dpr,
+    });
   });
   f.data.reactions.forEach((reaction, n) => {
     if (reaction.to < f.from || reaction.from >= f.to) return;
@@ -55,4 +74,5 @@ export function drawEvents(f: Frame): void {
     ctx.fillText(`${OUTCOMES[reaction.outcome]}${major}`, left + 3 * dpr, y);
   });
   ctx.restore();
+  return labels;
 }

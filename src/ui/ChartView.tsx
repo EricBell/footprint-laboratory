@@ -2,14 +2,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarCache, type TickMultiplier, type Timeframe } from '../analytics';
 import { ChartEngine, chartData, tradeOverlay } from '../chart';
-import { RTH_LAST_SEC, RTH_SECONDS, formatPrice } from '../engine';
+import { RTH_LAST_SEC, RTH_SECONDS, formatPrice, getSymbolConfig } from '../engine';
 import {
   useDrillStore,
+  useHistoryStore,
+  useReplayStore,
   usePlaybackStore,
   useSessionStore,
   useSettingsStore,
   useTradingStore,
 } from '../state';
+import { ANSWER_NAMES, eventDrill, explain } from '../training';
 import {
   BottomBar,
   BubbleDialog,
@@ -26,13 +29,35 @@ const debug = new URLSearchParams(window.location.search).has('debug');
 
 export function ChartView() {
   const liveSession = useSessionStore((s) => s.session);
-  const playback = usePlaybackStore((s) => s.state);
+  const livePlayback = usePlaybackStore((s) => s.state);
   const liveSec = usePlaybackStore((s) => s.sec);
+  const replay = useHistoryStore((s) => s.replay);
+  const replayState = useReplayStore((s) => s.state);
+  const replaySec = useReplayStore((s) => s.sec);
+  const playback = replay ? replayState : livePlayback;
   const drill = useDrillStore((s) => s.current);
   // A practice drill shows its own session; the live one waits, unchanged.
   const practice = drill?.mode === 'practice' ? drill : null;
-  const session = practice ? practice.session : liveSession;
-  const sec = practice ? practice.drill.sec : liveSec;
+  /** True while the chart shows something other than the live session. */
+  const away = replay !== null || practice !== null;
+  const session = replay ? replay.session : practice ? practice.session : liveSession;
+  const sec = replay ? replaySec : practice ? practice.drill.sec : liveSec;
+  const notes = useMemo(
+    () =>
+      replay?.record.answers.map((a) => ({
+        sec: a.sec,
+        price: a.price,
+        right: a.chosen === a.answer,
+        text:
+          a.chosen === a.answer
+            ? `✓ ${ANSWER_NAMES[a.answer]}`
+            : `✗ ${ANSWER_NAMES[a.chosen]} · was ${ANSWER_NAMES[a.answer]}`,
+      })),
+    [replay],
+  );
+  /** The event whose explanation is open in a replay. */
+  const [eventId, setEventId] = useState<number | null>(null);
+  const openEvent = replay?.session.events.find((e) => e.id === eventId);
   const answered = drill !== null && drill.chosen !== null;
   const highlight = useMemo(
     () =>
@@ -70,10 +95,33 @@ export function ChartView() {
             session,
             timeframe,
             { day: 0, sec },
-            { cache, tickMult, emaPeriod, debug: shading, markers, highlight, countdown: playing },
+            {
+              cache,
+              tickMult,
+              emaPeriod,
+              debug: shading && !replay,
+              answerKey: replay !== null,
+              notes,
+              markers,
+              highlight,
+              countdown: playing,
+            },
           )
         : null,
-    [session, cache, timeframe, tickMult, emaPeriod, shading, markers, highlight, sec, playing],
+    [
+      session,
+      cache,
+      timeframe,
+      tickMult,
+      emaPeriod,
+      shading,
+      markers,
+      highlight,
+      notes,
+      replay,
+      sec,
+      playing,
+    ],
   );
   /** What the chart last showed: a new session or timeframe resets the view. */
   const shown = useRef<{ cache: BarCache; timeframe: Timeframe } | null>(null);
@@ -84,6 +132,7 @@ export function ChartView() {
       onAutoFit: setAutoFit,
       onTickMult: setAutoMult,
       onBubble: setPicked,
+      onEvent: setEventId,
     });
     engine.current = chart;
     return () => {
@@ -114,11 +163,15 @@ export function ChartView() {
   const symbol = session?.symbol;
   useEffect(() => {
     if (!symbol) return;
-    const overlay = practice
-      ? { marks: [], lines: [] }
-      : tradeOverlay(symbol, positions, runTrades);
+    let overlay = tradeOverlay(symbol, positions, runTrades);
+    if (replay) {
+      const { marks } = tradeOverlay(symbol, [], replay.record.trades);
+      overlay = { marks: marks.filter((mark) => mark.sec <= replaySec), lines: [] };
+    } else if (practice) {
+      overlay = { marks: [], lines: [] };
+    }
     engine.current?.setTrades(overlay);
-  }, [symbol, positions, runTrades, practice]);
+  }, [symbol, positions, runTrades, practice, replay, replaySec]);
 
   // A marker that a new layout, timeframe or session no longer has just closes.
   const openBubble = data?.bubbles.find((b) => b.key === picked?.key) ?? null;
@@ -145,7 +198,7 @@ export function ChartView() {
   const previousClose = session?.days.at(-2)?.close;
   // 09:30:00 before the start; 16:00:00 once the last second has played out.
   const clockSec =
-    !practice && playback === 'ended' && sec === RTH_LAST_SEC ? RTH_SECONDS : Math.max(0, sec);
+    !away && playback === 'ended' && sec === RTH_LAST_SEC ? RTH_SECONDS : Math.max(0, sec);
 
   return (
     <div className="screen">
@@ -156,6 +209,7 @@ export function ChartView() {
         timeframe={timeframe}
         onTimeframe={setTimeframe}
         playback={playback}
+        replay={replay !== null}
         layerCount={Number(layers.orderFlow) + Number(layers.strip)}
         layersOpen={popup === 'layers'}
         onLayers={() => setPopup((p) => (p === 'layers' ? null : 'layers'))}
@@ -171,6 +225,20 @@ export function ChartView() {
           />
         </div>
         {practice && <div className="practice-banner">PRACTICE · not your session</div>}
+        {replay && openEvent && (
+          <div className="event-note" role="dialog" aria-label="Event">
+            <button type="button" aria-label="Close" onClick={() => setEventId(null)}>
+              ✕
+            </button>
+            <b>{ANSWER_NAMES[openEvent.type]}</b>
+            <p>
+              {explain(
+                eventDrill(replay.session, openEvent),
+                getSymbolConfig(replay.session.symbol).tickSize,
+              )}
+            </p>
+          </div>
+        )}
         <ChartButtons chart={chart} autoFit={autoFit} />
         {openBubble && picked && data && (
           <BubbleDialog
