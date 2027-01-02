@@ -18,6 +18,7 @@ import {
   type Trade,
 } from './account';
 import {
+  bias,
   intrinsic,
   netQuote,
   toCents,
@@ -191,8 +192,8 @@ export class Broker implements Subscriber {
       contracts,
       limit,
       reason: 'order',
-      // Which side a level is on is fixed now, not when the order fills.
-      exits: this.armAll(exits),
+      // Checked and fixed now, not when the order fills.
+      exits: this.armAll(exits, legs, limit),
     });
   }
 
@@ -253,7 +254,7 @@ export class Broker implements Subscriber {
   setExits(positionId: number, exits: Exits): void {
     this.checkTime();
     const position = this.position(positionId);
-    const { stop, target } = this.armAll(exits);
+    const { stop, target } = this.armAll(exits, position.legs);
     position.stop = stop;
     position.target = target;
   }
@@ -418,13 +419,52 @@ export class Broker implements Subscriber {
     }
   }
 
-  private armAll({ stop, target }: Exits): ArmedExits {
-    return { stop: stop && this.arm(stop), target: target && this.arm(target) };
+  private armAll({ stop, target }: Exits, legs: readonly Leg[], limit?: Cents): ArmedExits {
+    return {
+      stop: stop && this.arm(stop, 'stop', legs, limit),
+      target: target && this.arm(target, 'target', legs, limit),
+    };
   }
 
-  private arm(exit: Exit): ArmedExit {
+  /**
+   * Refuses a level that is already reached or on the wrong side: it would fire
+   * at once, or never when meant to. Levels are compared with the price now, so
+   * a stop can be moved past the entry to lock in a gain.
+   */
+  private arm(exit: Exit, kind: 'stop' | 'target', legs: readonly Leg[], limit?: Cents): ArmedExit {
     if (!Number.isInteger(exit.price)) throw new OrderError('A stop or target is a whole number');
-    return { ...exit, from: exit.price > this.underlying ? 1 : -1 };
+    if (exit.on === 'underlying') {
+      // A stop is against the position's direction, a target with it.
+      const from = (kind === 'target' ? bias(legs) : -bias(legs)) as 1 | -1;
+      // A level far below the price is most likely the option's, typed in the
+      // wrong box: on the right side of it, but never reached in a day.
+      const premium = exit.price < this.underlying / 10;
+      if (premium || (exit.price - this.underlying) * from <= 0) {
+        this.refuseLevel(kind, from, premium);
+      }
+      return { ...exit, from };
+    }
+    const quote = this.quote(legs);
+    // A resting limit order will be worth about its limit when it fills.
+    const value = limit !== undefined && limit < quote.ask ? limit : quote.bid;
+    if (kind === 'stop' ? exit.price >= value : exit.price <= value) {
+      const now = (Math.abs(value) / 100).toFixed(2);
+      // A credit spread's value is what it costs to close: the other way round.
+      const side = (kind === 'stop') === value >= 0 ? 'below' : 'above';
+      const what = value >= 0 ? 'the option' : 'the cost to close';
+      throw new OrderError(`A ${kind} on ${what} goes ${side} ${now}, where it is now`);
+    }
+    return { ...exit, from: 1 };
+  }
+
+  private refuseLevel(kind: 'stop' | 'target', from: 1 | -1, premium: boolean): never {
+    const now = (this.underlying * this.config.tickSize).toFixed(2);
+    const { symbol } = this.config;
+    throw new OrderError(
+      `A ${kind} on ${symbol} for this position goes ${from === 1 ? 'above' : 'below'} ` +
+        `${now}, where it is now` +
+        (premium ? `. To watch the option's price, switch ${symbol} to Option` : ''),
+    );
   }
 
   private position(id: number): Position {

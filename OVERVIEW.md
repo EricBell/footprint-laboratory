@@ -63,7 +63,6 @@ docs/reference/ figures the screen is modelled on
 - On a small window (about 1280×800) 5-minute candles show no cell numbers at the default view. The Auto row size (Footprint Settings) is the way round it.
 - Saved data is tied to one browser profile; use Export backup.
 - A page reload during a session leaves no history record.
-- A stop or target that can never trigger is accepted without warning (#73).
 - Generated volume is not yet calibrated against real charts (#31), nor icebergs against real samples (#66).
 
 ## Left out

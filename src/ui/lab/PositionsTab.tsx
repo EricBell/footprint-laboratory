@@ -20,6 +20,7 @@ function PositionCard({ position, config }: { position: PositionView; config: Sy
   const [draft, setDraft] = useState<{ from: string; value: typeof set } | null>(null);
   const shown = draft?.from === from ? draft.value : set;
   const change = (value: typeof set) => setDraft({ from, value });
+  const pending = JSON.stringify(shown) !== from;
   const number = count.trim() === '' ? position.contracts : Number(count);
   const amount = dollars(limit);
 
@@ -54,16 +55,18 @@ function PositionCard({ position, config }: { position: PositionView; config: Sy
           type="button"
           disabled={!live}
           onClick={() => {
-            setExits(position.id, {
+            const accepted = setExits(position.id, {
               stop: toExit(config, position.legs, shown.stop),
               target: toExit(config, position.legs, shown.target),
             });
-            setDraft(null);
+            // A refused level stays in the box to be corrected.
+            if (accepted) setDraft(null);
           }}
         >
           Set
         </button>
       </div>
+      {pending && <p className="pending">Not set yet: press Set.</p>}
       <div className="fields">
         <label>
           Contracts

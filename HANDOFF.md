@@ -33,16 +33,17 @@ This is the build plan for the Footprint Lab. It turns the requirements into an 
 | Chunk 21: Pause-and-ask drills, and drills on demand | #75 |
 | Chunk 22: Session records and replay | #77 |
 | Chunk 23: Fidelity and platform pass | #79 |
+| Stops and targets that could not work are refused | #73 |
 
 - **In progress:** nothing.
-- **Next:** the plan is complete. Open: the ★ checkpoint of chunk 23 (the user runs `start.cmd` on Windows 11 and does a final review) and #73. The ★ checkpoint of chunk 22 (the user reviews a replay) is open. Iceberg tuning (#66) waits on real platform samples. The user passed the ★ checkpoint of chunk 20 (entry, stop, target and Flatten). #73 (a stop or target that can never trigger) is open, not approved.
+- **Next:** the plan is complete. Open: the ★ checkpoint of chunk 23 (the user runs `start.cmd` on Windows 11 and does a final review). The ★ checkpoint of chunk 22 (the user reviews a replay) is open. Iceberg tuning (#66) waits on real platform samples. The user passed the ★ checkpoint of chunk 20 (entry, stop, target and Flatten). 
 - **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
 - **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
 - **Open issues outside the plan, not approved:** volume calibration against real charts (#31, waiting on data), case replay from a chart image (#34).
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; add `?debug` to the address to see the events. Browser checks use the user's saved settings, so save them first and put them back.
 - **Generator version:** 0.7.0.
-- **App version:** 1.9.0 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
+- **App version:** 1.9.1 (`package.json`). Bump it on each merged change: patch for a fix, minor for a feature or chunk (`npm version <v> --no-git-tag-version`).
 - **Run it:** `npm ci && npm start` (http://localhost:5173). `npm run session -- <seed>` prints a session's numbers and first candles.
 - **Known gaps:**
   - At 1280×800, 5min candles can be too short for cell numbers at the default view (the Auto multiplier is the fix; the default stays 2).
