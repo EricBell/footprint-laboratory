@@ -305,11 +305,17 @@ button.tag {
   border-left: 1px solid #2a2e39;
 }
 
+.lab .lab-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
 .lab .versions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: auto;
   font-size: 0.75rem;
   color: var(--muted);
 }
@@ -686,6 +692,26 @@ button.tag {
 
 .layers [aria-checked='true'] > .switch::after {
   background: #18181b;
+}
+
+/* The lab's settings, beside the button that opens them. */
+.popup.lab-settings {
+  position: fixed;
+  z-index: 6;
+  top: auto;
+  right: 13.5rem;
+  bottom: 0.5rem;
+  left: auto;
+  width: 17rem;
+}
+.lab-settings input[type='time'] {
+  padding: 0.3rem 0.45rem;
+  font: inherit;
+  color: inherit;
+  color-scheme: dark;
+  background: #101013;
+  border: 1px solid #2a2a31;
+  border-radius: 6px;
 }
 
 /* The orders behind a chart marker (Figures 3 and 4). */

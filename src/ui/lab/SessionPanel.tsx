@@ -6,6 +6,7 @@ import { useDrillStore, useHistoryStore, usePlaybackStore, useSessionStore } fro
 import { DrillControls } from './DrillControls';
 import { HistoryList } from './HistoryList';
 import { ReplayPanel } from './ReplayPanel';
+import { SettingsDialog } from './SettingsDialog';
 import { SpeedSelect } from './SpeedSelect';
 import { TradeSummary } from './TradeSummary';
 
@@ -19,6 +20,7 @@ export function SessionPanel() {
   const drilling = useDrillStore((s) => s.current !== null || s.loading);
   const replay = useHistoryStore((s) => s.replay);
   const [open, setOpen] = useState(true);
+  const [settings, setSettings] = useState(false);
   const [input, setInput] = useState(String(seed));
   const [inputError, setInputError] = useState<string | null>(null);
 
@@ -54,69 +56,83 @@ export function SessionPanel() {
   }
 
   return (
-    <aside className="lab">
-      <div className="lab-header">
-        <h1>Lab · Session</h1>
-        <button type="button" aria-label="Hide session panel" onClick={() => setOpen(false)}>
-          ›
-        </button>
-      </div>
-      {replay ? (
-        <ReplayPanel replay={replay} />
-      ) : (
-        <>
-          <form onSubmit={submit}>
-            <label>
-              Session number
-              <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} />
-            </label>
-          </form>
+    <>
+      <aside className="lab">
+        <div className="lab-header">
+          <h1>Lab · Session</h1>
+          <button type="button" aria-label="Hide session panel" onClick={() => setOpen(false)}>
+            ›
+          </button>
+        </div>
+        {replay ? (
+          <ReplayPanel replay={replay} />
+        ) : (
+          <>
+            <form onSubmit={submit}>
+              <label>
+                Session number
+                <input
+                  inputMode="numeric"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                />
+              </label>
+            </form>
+            <div className="lab-row">
+              <button type="button" onClick={(e) => submit(e)} disabled={loading}>
+                Load
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputError(null);
+                  void load(randomSeed());
+                }}
+                disabled={loading}
+              >
+                New
+              </button>
+            </div>
+            <div className="lab-row">
+              {state === 'running' && (
+                <button type="button" onClick={pause}>
+                  Pause
+                </button>
+              )}
+              {state === 'paused' && (
+                <button type="button" onClick={resume} disabled={drilling}>
+                  Resume
+                </button>
+              )}
+              {!active && (
+                <button type="button" onClick={start} disabled={status !== 'ready' || drilling}>
+                  Start
+                </button>
+              )}
+              <button type="button" onClick={stop} disabled={!active}>
+                Stop
+              </button>
+            </div>
+            <SpeedSelect speed={speed} onChange={setSpeed} />
+            {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
+            <DrillControls />
+            <TradeSummary />
+            <HistoryList />
+          </>
+        )}
+        <div className="lab-footer">
           <div className="lab-row">
-            <button type="button" onClick={(e) => submit(e)} disabled={loading}>
-              Load
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInputError(null);
-                void load(randomSeed());
-              }}
-              disabled={loading}
-            >
-              New
+            <button type="button" onClick={() => setSettings((shown) => !shown)}>
+              Settings
             </button>
           </div>
-          <div className="lab-row">
-            {state === 'running' && (
-              <button type="button" onClick={pause}>
-                Pause
-              </button>
-            )}
-            {state === 'paused' && (
-              <button type="button" onClick={resume} disabled={drilling}>
-                Resume
-              </button>
-            )}
-            {!active && (
-              <button type="button" onClick={start} disabled={status !== 'ready' || drilling}>
-                Start
-              </button>
-            )}
-            <button type="button" onClick={stop} disabled={!active}>
-              Stop
-            </button>
+          <div className="versions">
+            <span title="App version">app {APP_VERSION}</span>
+            <span title="Market generator version">gen {GENERATOR_VERSION}</span>
           </div>
-          <SpeedSelect speed={speed} onChange={setSpeed} />
-          {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
-          <DrillControls />
-          <TradeSummary />
-          <HistoryList />
-        </>
-      )}
-      <div className="versions">
-        <span title="App version">app {APP_VERSION}</span>
-        <span title="Market generator version">gen {GENERATOR_VERSION}</span>
-      </div>
-    </aside>
+        </div>
+      </aside>
+      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
+    </>
   );
 }

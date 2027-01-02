@@ -1,4 +1,4 @@
-/** Footprint settings and layer switches, saved in the browser. */
+/** Footprint settings, layer switches and lab settings, saved in the browser. */
 import { create } from 'zustand';
 import {
   CELL_MODES,
@@ -8,7 +8,9 @@ import {
   type CellMode,
   type FootprintSettings,
   type TickMultiplier,
+  OPENING_RANGE_SECONDS,
 } from '../analytics';
+import { RTH_SECONDS } from '../engine';
 import { browserStore, type KeyValueStore } from '../persistence';
 
 export const IMBALANCE_RATIO = { min: 1.5, max: 5, step: 0.1 } as const;
@@ -48,6 +50,19 @@ export const DEFAULT_LAYERS: Readonly<LayerSettings> = Object.freeze({
   orderFlow: true,
   markerLayout: 'atPrice',
   strip: true,
+});
+
+/** Settings of the lab itself, not of the TTG replica. */
+export interface LabSettings {
+  /** Where the opening range ends, in seconds from 09:30: whole minutes. */
+  orbEndSec: number;
+}
+
+/** 09:31 to 16:00. */
+export const ORB_END = { min: 60, max: RTH_SECONDS, step: 60 } as const;
+
+export const DEFAULT_LAB: Readonly<LabSettings> = Object.freeze({
+  orbEndSec: OPENING_RANGE_SECONDS,
 });
 
 const KEY = 'settings';
@@ -120,16 +135,24 @@ export function cleanIndicators(value: unknown): IndicatorSettings {
   };
 }
 
+export function cleanLab(value: unknown): LabSettings {
+  const v = isObject(value) ? value : {};
+  const end = number(v.orbEndSec, DEFAULT_LAB.orbEndSec, ORB_END.min, ORB_END.max);
+  return { orbEndSec: Math.round(end / ORB_END.step) * ORB_END.step };
+}
+
 export interface SettingsState {
   footprint: FootprintSettings;
   layers: LayerSettings;
   indicators: IndicatorSettings;
+  lab: LabSettings;
   /** Reads the saved settings. */
   hydrate(): Promise<void>;
   setFootprint(patch: Partial<FootprintSettings>): void;
   setLayers(patch: Partial<LayerSettings>): void;
   setEma(patch: Partial<IndicatorSettings['ema']>): void;
   setVwap(patch: Partial<IndicatorSettings['vwap']>): void;
+  setLab(patch: Partial<LabSettings>): void;
   /** Back to the Figure 6 values. Layers and indicators are left alone. */
   resetFootprint(): void;
 }
@@ -141,12 +164,12 @@ export function createSettingsStore(storage: KeyValueStore) {
   const warn = (error: unknown) => console.warn('Settings are not being saved:', error);
 
   return create<SettingsState>()((set, get) => {
-    type Saved = Pick<SettingsState, 'footprint' | 'layers' | 'indicators'>;
+    type Saved = Pick<SettingsState, 'footprint' | 'layers' | 'indicators' | 'lab'>;
     const change = (patch: Partial<Saved>) => {
       changed = true;
       set(patch);
-      const { footprint, layers, indicators } = get();
-      storage.set(KEY, { footprint, layers, indicators }).catch(warn);
+      const { footprint, layers, indicators, lab } = get();
+      storage.set(KEY, { footprint, layers, indicators, lab }).catch(warn);
     };
     const setIndicators = (patch: Partial<IndicatorSettings>) =>
       change({ indicators: cleanIndicators({ ...get().indicators, ...patch }) });
@@ -154,6 +177,7 @@ export function createSettingsStore(storage: KeyValueStore) {
       footprint: { ...DEFAULT_FOOTPRINT_SETTINGS },
       layers: { ...DEFAULT_LAYERS },
       indicators: cleanIndicators(DEFAULT_INDICATORS),
+      lab: { ...DEFAULT_LAB },
       async hydrate() {
         try {
           const saved = await storage.get(KEY);
@@ -162,6 +186,7 @@ export function createSettingsStore(storage: KeyValueStore) {
             footprint: cleanFootprint(saved.footprint),
             layers: cleanLayers(saved.layers),
             indicators: cleanIndicators(saved.indicators),
+            lab: cleanLab(saved.lab),
           });
         } catch (error) {
           warn(error);
@@ -172,6 +197,7 @@ export function createSettingsStore(storage: KeyValueStore) {
       setLayers: (patch) => change({ layers: cleanLayers({ ...get().layers, ...patch }) }),
       setEma: (patch) => setIndicators({ ema: { ...get().indicators.ema, ...patch } }),
       setVwap: (patch) => setIndicators({ vwap: { ...get().indicators.vwap, ...patch } }),
+      setLab: (patch) => change({ lab: cleanLab({ ...get().lab, ...patch }) }),
       resetFootprint: () => change({ footprint: { ...DEFAULT_FOOTPRINT_SETTINGS } }),
     };
   });

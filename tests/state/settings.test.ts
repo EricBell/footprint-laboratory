@@ -93,4 +93,18 @@ describe('settings store', () => {
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
     warn.mockRestore();
   });
+
+  it('keeps the ORB end time, within 09:31 and 16:00', async () => {
+    const { storage } = memory();
+    const first = createSettingsStore(storage);
+    expect(first.getState().lab.orbEndSec).toBe(15 * 60);
+    first.getState().setLab({ orbEndSec: 0 });
+    expect(first.getState().lab.orbEndSec).toBe(60);
+    first.getState().setLab({ orbEndSec: 99_999 });
+    expect(first.getState().lab.orbEndSec).toBe(23_400);
+    first.getState().setLab({ orbEndSec: 30 * 60 });
+    const second = createSettingsStore(storage);
+    await second.getState().hydrate();
+    expect(second.getState().lab.orbEndSec).toBe(30 * 60);
+  });
 });

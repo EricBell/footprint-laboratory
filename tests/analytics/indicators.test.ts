@@ -51,6 +51,16 @@ describe('opening range', () => {
     expect(openingRange(tape, 0, end)).toEqual(fixed);
     expect(openingRange(tape, 0, clockToSec('15:00'))).toEqual(fixed);
   });
+
+  it('ends at the chosen time', () => {
+    const end = clockToSec('10:00');
+    const length = end; // the open is second 0
+    expect(openingRange(tape, 0, end - 1, length)).toEqual(range(end - 1, false));
+    expect(openingRange(tape, 0, clockToSec('12:00'), length)).toEqual(range(end - 1, true));
+    const close = clockToSec('16:00');
+    expect(openingRange(tape, 0, close - 2, close)).toEqual(range(close - 2, false));
+    expect(openingRange(tape, 0, close - 1, close)).toEqual(range(close - 1, true));
+  });
 });
 
 describe('indicators in the chart data', () => {

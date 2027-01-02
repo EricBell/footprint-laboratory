@@ -169,6 +169,8 @@ export interface ChartDataOptions {
   /** Ticks per footprint row; the symbol's default if not given. */
   tickMult?: TickMultiplier;
   emaPeriod?: number;
+  /** Seconds from the open that make the opening range; 15 minutes if not given. */
+  openingRangeSec?: number;
   /** Today's events only, as a replay shows them. */
   answerKey?: boolean;
   /** Today's notes, shown once their second is reached. */
@@ -209,6 +211,7 @@ export function chartData(
     cache = new BarCache(session.tape),
     tickMult,
     emaPeriod = DEFAULT_EMA_PERIOD,
+    openingRangeSec,
     countdown = false,
     debug = false,
     markers = null,
@@ -244,7 +247,9 @@ export function chartData(
         ? (vwap[Math.min(bar.startSec + timeframe * 60 - 1, revealed.sec)] as number)
         : null,
     ),
-    openingRange: started ? openingRange(session.tape, revealed.day, revealed.sec) : null,
+    openingRange: started
+      ? openingRange(session.tape, revealed.day, revealed.sec, openingRangeSec)
+      : null,
     zones: (price === undefined ? [] : nearestZones(zonesAt(cache, upTo, mult, config), price)).map(
       (zone) =>
         debug
