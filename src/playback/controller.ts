@@ -35,6 +35,8 @@ export interface VisibilitySource {
 }
 
 export interface ControllerOptions extends ClockOptions {
+  /** The last session second to play; the close if not given. */
+  endSec?: number;
   setTimer?: (callback: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   /** Defaults to `document`, if there is one. */
@@ -58,13 +60,16 @@ export class PlaybackController {
   private current: PlaybackState = 'idle';
   private last: number;
   private delivering = false;
+  private readonly endSec: number;
 
   constructor({
     setTimer = (callback, ms) => setTimeout(callback, ms),
     clearTimer = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
     visibility = typeof document === 'undefined' ? null : document,
+    endSec = RTH_LAST_SEC,
     ...clock
   }: ControllerOptions = {}) {
+    this.endSec = endSec;
     this.clock = new SessionClock(clock);
     this.setTimer = setTimer;
     this.clearTimer = clearTimer;
@@ -141,16 +146,30 @@ export class PlaybackController {
     this.end();
   }
 
+  /** Delivers everything up to `sec` at once and pauses there. Only forward. */
+  jumpTo(sec: number): void {
+    this.sync();
+    const target = Math.min(sec, this.endSec);
+    if (this.current === 'idle' || this.current === 'ended' || this.delivering) return;
+    if (target <= this.last) return;
+    this.cancelTimer();
+    this.clock.holdAt(target);
+    this.current = 'running';
+    this.deliver(target);
+    if (this.last >= this.endSec) this.end();
+    else if (this.state === 'running') this.setState('paused');
+  }
+
   /** Catches up with the clock. Safe to call at any time. */
   sync(): void {
     // A subscriber calling back in must not deliver a second out of turn.
     if (this.current !== 'running' || this.delivering) return;
-    const target = Math.min(RTH_LAST_SEC, Math.floor(this.clock.marketSec()));
+    const target = Math.min(this.endSec, Math.floor(this.clock.marketSec()));
     try {
       if (target > this.last) this.deliver(target);
     } finally {
       // Also after a subscriber throws, so one error doesn't freeze playback.
-      if (this.last >= RTH_LAST_SEC) this.end();
+      if (this.last >= this.endSec) this.end();
       else this.schedule();
     }
   }

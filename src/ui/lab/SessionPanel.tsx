@@ -2,9 +2,11 @@
 import { useState, type FormEvent } from 'react';
 import { GENERATOR_VERSION, MAX_SEED, isValidSeed } from '../../engine';
 import { version as APP_VERSION } from '../../../package.json';
-import { SPEEDS, type Speed } from '../../playback';
-import { useDrillStore, usePlaybackStore, useSessionStore } from '../../state';
+import { useDrillStore, useHistoryStore, usePlaybackStore, useSessionStore } from '../../state';
 import { DrillControls } from './DrillControls';
+import { HistoryList } from './HistoryList';
+import { ReplayPanel } from './ReplayPanel';
+import { SpeedSelect } from './SpeedSelect';
 import { TradeSummary } from './TradeSummary';
 
 /** "New" picks from a range that is easy to write down. */
@@ -15,6 +17,7 @@ export function SessionPanel() {
   const { state, speed, setSpeed, start, pause, resume, stop } = usePlaybackStore();
   // The session waits while a drill is on screen.
   const drilling = useDrillStore((s) => s.current !== null || s.loading);
+  const replay = useHistoryStore((s) => s.replay);
   const [open, setOpen] = useState(true);
   const [input, setInput] = useState(String(seed));
   const [inputError, setInputError] = useState<string | null>(null);
@@ -58,60 +61,58 @@ export function SessionPanel() {
           ›
         </button>
       </div>
-      <form onSubmit={submit}>
-        <label>
-          Session number
-          <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} />
-        </label>
-      </form>
-      <div className="lab-row">
-        <button type="button" onClick={(e) => submit(e)} disabled={loading}>
-          Load
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setInputError(null);
-            void load(randomSeed());
-          }}
-          disabled={loading}
-        >
-          New
-        </button>
-      </div>
-      <div className="lab-row">
-        {state === 'running' && (
-          <button type="button" onClick={pause}>
-            Pause
-          </button>
-        )}
-        {state === 'paused' && (
-          <button type="button" onClick={resume} disabled={drilling}>
-            Resume
-          </button>
-        )}
-        {!active && (
-          <button type="button" onClick={start} disabled={status !== 'ready' || drilling}>
-            Start
-          </button>
-        )}
-        <button type="button" onClick={stop} disabled={!active}>
-          Stop
-        </button>
-      </div>
-      <label>
-        Speed
-        <select value={speed} onChange={(e) => setSpeed(Number(e.target.value) as Speed)}>
-          {SPEEDS.map((value) => (
-            <option key={value} value={value}>
-              {value === 1 ? '1× (real time)' : `${value}×`}
-            </option>
-          ))}
-        </select>
-      </label>
-      {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
-      <DrillControls />
-      <TradeSummary />
+      {replay ? (
+        <ReplayPanel replay={replay} />
+      ) : (
+        <>
+          <form onSubmit={submit}>
+            <label>
+              Session number
+              <input inputMode="numeric" value={input} onChange={(e) => setInput(e.target.value)} />
+            </label>
+          </form>
+          <div className="lab-row">
+            <button type="button" onClick={(e) => submit(e)} disabled={loading}>
+              Load
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setInputError(null);
+                void load(randomSeed());
+              }}
+              disabled={loading}
+            >
+              New
+            </button>
+          </div>
+          <div className="lab-row">
+            {state === 'running' && (
+              <button type="button" onClick={pause}>
+                Pause
+              </button>
+            )}
+            {state === 'paused' && (
+              <button type="button" onClick={resume} disabled={drilling}>
+                Resume
+              </button>
+            )}
+            {!active && (
+              <button type="button" onClick={start} disabled={status !== 'ready' || drilling}>
+                Start
+              </button>
+            )}
+            <button type="button" onClick={stop} disabled={!active}>
+              Stop
+            </button>
+          </div>
+          <SpeedSelect speed={speed} onChange={setSpeed} />
+          {(inputError ?? error) && <p className="error">{inputError ?? error}</p>}
+          <DrillControls />
+          <TradeSummary />
+          <HistoryList />
+        </>
+      )}
       <div className="versions">
         <span title="App version">app {APP_VERSION}</span>
         <span title="Market generator version">gen {GENERATOR_VERSION}</span>

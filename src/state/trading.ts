@@ -12,6 +12,8 @@ import {
   closeSaved,
   createAccount,
   resetAccount,
+  SavedTrade,
+  positionShape,
   type Account,
   type Cents,
   type Exits,
@@ -21,7 +23,7 @@ import {
   type SavedPosition,
   type Trade,
 } from '../trading';
-import { DRILLS_KEY, SavedDrills } from '../training';
+import { DRILLS_KEY, HISTORY_KEY, SavedDrills, SavedHistory } from '../training';
 import { usePlaybackStore } from './playback';
 import { useSessionStore } from './session';
 
@@ -63,6 +65,8 @@ export type TradingLock = 'new' | 'all' | null;
 export interface TradingState extends TradingView {
   /** Set by drills: 'new' blocks new orders, 'all' every trading action. */
   lock: TradingLock;
+  /** Counts account resets, which also clear the session history. */
+  resets: number;
   setLock(lock: TradingLock): void;
   /** The last order that was refused, and why. */
   error: string | null;
@@ -90,37 +94,20 @@ export interface TradingState extends TradingView {
 }
 
 const cents = z.number().int();
-const leg = z.object({
-  type: z.enum(['call', 'put']),
-  strike: z.number().int(),
-  side: z.union([z.literal(1), z.literal(-1)]),
-});
-const position = {
-  legs: z.array(leg).min(1).max(2),
-  contracts: z.number().int().positive(),
-  entry: z.number(),
-  openedSec: z.number().int(),
-  entryUnderlying: z.number().int(),
-  session: z.number().optional(),
-};
 const Saved = z.object({
   account: z.object({
     startingBalance: cents.nonnegative(),
     cash: cents,
     commission: cents.nonnegative(),
-    trades: z.array(
-      z.object({
-        ...position,
-        exit: cents,
-        pnl: cents,
-        closedSec: z.number().int(),
-        exitUnderlying: z.number().int(),
-        reason: z.enum(['order', 'stop', 'target', 'expiry', 'session_end']),
-      }),
-    ),
+    trades: z.array(SavedTrade),
   }),
   open: z.array(
-    z.object({ ...position, value: cents, underlying: z.number().int(), sec: z.number().int() }),
+    z.object({
+      ...positionShape,
+      value: cents,
+      underlying: z.number().int(),
+      sec: z.number().int(),
+    }),
   ),
   prefs: z.object({
     contracts: z.number().int().positive(),
@@ -132,6 +119,7 @@ const Backup = z.object({
   settings: z.record(z.string(), z.unknown()),
   trading: Saved,
   drills: SavedDrills.optional(),
+  history: SavedHistory.optional(),
 });
 
 export function createTradingStore(
@@ -242,6 +230,7 @@ export function createTradingStore(
       ready: false,
       ...view(),
       lock: null,
+      resets: 0,
       setLock: (lock) => set({ lock, error: null }),
       error: null,
       windowOpen: false,
@@ -285,7 +274,7 @@ export function createTradingStore(
         if (!idle()) return;
         resetAccount(account, startingBalance);
         broker = null;
-        set({ error: null });
+        set({ error: null, resets: get().resets + 1 });
         publish();
       },
       setCommission(commission) {
@@ -303,7 +292,9 @@ export function createTradingStore(
       async exportData() {
         const settings = (await storage.get(SETTINGS_KEY)) ?? {};
         const drills = await storage.get(DRILLS_KEY);
-        return JSON.stringify({ app: APP, settings, trading: snapshot(), drills }, null, 2);
+        const history = await storage.get(HISTORY_KEY);
+        const data = { app: APP, settings, trading: snapshot(), drills, history };
+        return JSON.stringify(data, null, 2);
       },
       async importData(json) {
         if (!idle()) throw new Error('Stop the session first');
@@ -320,6 +311,7 @@ export function createTradingStore(
         await storage.set(SETTINGS_KEY, parsed.data.settings);
         await storage.set(KEY, parsed.data.trading);
         await storage.set(DRILLS_KEY, parsed.data.drills);
+        await storage.set(HISTORY_KEY, parsed.data.history);
       },
       async wipe() {
         if (!idle()) return;
@@ -327,6 +319,7 @@ export function createTradingStore(
         await storage.set(SETTINGS_KEY, undefined);
         await storage.set(KEY, undefined);
         await storage.set(DRILLS_KEY, undefined);
+        await storage.set(HISTORY_KEY, undefined);
       },
     };
   });

@@ -16,6 +16,7 @@ export function TopBar({
   timeframe,
   onTimeframe,
   playback,
+  replay,
   layerCount,
   layersOpen,
   onLayers,
@@ -27,6 +28,7 @@ export function TopBar({
   timeframe: Timeframe;
   onTimeframe: (timeframe: Timeframe) => void;
   playback: PlaybackState;
+  replay: boolean;
   /** Layers switched on. */
   layerCount: number;
   layersOpen: boolean;
@@ -61,7 +63,9 @@ export function TopBar({
         <Icon name="layers" />
         Footprint
       </Stub>
-      <span className={`live-badge ${playback}`}>● {BADGE[playback]}</span>
+      <span className={`live-badge ${replay ? 'paused' : playback}`}>
+        ● {replay ? 'REPLAY' : BADGE[playback]}
+      </span>
       <span className="spacer" />
       <button
         type="button"
