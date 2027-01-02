@@ -16,8 +16,8 @@ export const MIN_BAR_WIDTH = 2;
 export const MAX_BAR_WIDTH = 200;
 /** Wide enough for footprint cells: about 15 bars on a laptop screen, as in Figure 1. */
 export const DEFAULT_BAR_WIDTH = 96;
-/** Empty slots right of the last bar in the starting view. */
-const RIGHT_MARGIN = 0.5;
+/** Empty slots right of the last bar: room for level labels and markers. */
+const RIGHT_MARGIN = 1.5;
 /** Bars that can't be scrolled out of view. */
 const KEEP_VISIBLE = 5;
 

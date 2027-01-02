@@ -38,7 +38,10 @@ export function drawAxes(f: Frame): void {
     const x = Math.round(f.x(label.index));
     // Leave out a label the left edge would cut off.
     if (x < ctx.measureText(label.text).width / 2 || x > f.plotWidth) continue;
-    ctx.fillStyle = label.day ? theme.axisTextStrong : theme.axisText;
+    // Dates and whole hours stand out.
+    const strong = label.day || label.text.endsWith(':00');
+    ctx.fillStyle = strong ? theme.axisTextStrong : theme.axisText;
+    ctx.font = `${strong ? 'bold ' : ''}${Math.round(12 * dpr)}px ${theme.font}`;
     ctx.fillText(label.text, x, middle);
   }
 }
@@ -61,17 +64,26 @@ function drawLastPrice(f: Frame): void {
   ctx.lineTo(f.plotWidth, y + 0.5);
   ctx.stroke();
   ctx.restore();
-  ctx.fillStyle = color;
-  ctx.fillRect(f.plotWidth + 2 * dpr, y - 10 * dpr, f.width - f.plotWidth - 4 * dpr, 20 * dpr);
-  ctx.fillStyle = theme.background;
-  ctx.textAlign = 'left';
+  // One tag, taller while a bar counts down.
+  const rising = bar.close >= bar.open;
+  const height = data.countdown ? 36 * dpr : 20 * dpr;
+  ctx.fillStyle = rising ? theme.tagUp : theme.tagDown;
+  ctx.beginPath();
+  ctx.roundRect(
+    f.plotWidth + 2 * dpr,
+    y - 10 * dpr,
+    f.width - f.plotWidth - 4 * dpr,
+    height,
+    5 * dpr,
+  );
+  ctx.fill();
+  ctx.fillStyle = rising ? theme.buyText : theme.sellText;
+  ctx.textAlign = 'center';
+  const center = Math.round((f.plotWidth + f.width) / 2);
   ctx.font = `bold ${12 * dpr}px ${theme.font}`;
-  ctx.fillText(formatPrice(bar.close, data.tickSize), f.plotWidth + 10 * dpr, y);
-  ctx.font = `${12 * dpr}px ${theme.font}`;
+  ctx.fillText(formatPrice(bar.close, data.tickSize), center, y);
   if (data.countdown) {
-    ctx.fillStyle = color;
-    ctx.fillRect(f.plotWidth + 2 * dpr, y + 11 * dpr, f.width - f.plotWidth - 4 * dpr, 17 * dpr);
-    ctx.fillStyle = theme.background;
-    ctx.fillText(data.countdown, f.plotWidth + 10 * dpr, y + 20 * dpr);
+    ctx.font = `${11 * dpr}px ${theme.font}`;
+    ctx.fillText(data.countdown, center, y + 16 * dpr);
   }
 }

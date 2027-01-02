@@ -99,9 +99,9 @@ function drawHorizontals(f: Frame): void {
     const bottom = Math.min(f.plotHeight, priceToY(f.scale, low - 0.5));
     if (bottom > top) ctx.fillRect(0, top, f.plotWidth, bottom - top);
   }
-  ctx.lineWidth = Math.max(1, Math.floor(dpr));
   ctx.setLineDash([7 * dpr, 5 * dpr]);
   for (const { y, color, alpha } of lines) {
+    ctx.lineWidth = Math.max(1, Math.floor((color === theme.orh ? 2 : 1) * dpr));
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
     ctx.beginPath();

@@ -79,6 +79,7 @@ export function ChartView() {
   const tickMult = footprint.tickMultiplier === 'auto' ? autoMult : footprint.tickMultiplier;
   const [popup, setPopup] = useState<'layers' | 'settings' | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const header = useRef<HTMLDivElement>(null);
   const engine = useRef<ChartEngine | null>(null);
   const [timeframe, setTimeframe] = useState<Timeframe>(3);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -139,6 +140,16 @@ export function ChartView() {
       chart.destroy();
       shown.current = null;
     };
+  }, []);
+
+  // The tags wrap on a narrow window, so the header's height is measured.
+  useEffect(() => {
+    const element = header.current as HTMLDivElement;
+    const observer = new ResizeObserver(() =>
+      engine.current?.setHeaderHeight(element.offsetTop + element.offsetHeight),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -216,7 +227,7 @@ export function ChartView() {
       />
       <div className="chart-area">
         <canvas ref={canvas} className="chart" aria-label="Price chart" />
-        <div className="chart-header">
+        <div ref={header} className="chart-header">
           {data && bar && <InfoRow bar={bar} tickSize={data.tickSize} />}
           <IndicatorTags
             ema={data?.ema[barIndex] ?? null}
