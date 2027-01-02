@@ -40,6 +40,14 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 
 - **In progress:** nothing. `master` is merged and CI passes.
 - **Next:** nothing approved is left to build. The plan (`IMPLEMENTATION_PLAN.md`) is complete.
+- **Waiting for approval:** #90 (real data, step 1) and #34 (case replay). The user has said not to approve #90 yet.
+- **Real data (discussed 2027-01-02):**
+  - Goal: practise on real price action. This reverses the requirements' "no real data" (§2, "Not copied"). The user is frugal: no paid tick data for now.
+  - Steps: (1) #90, a day-file format here and a personal fetch tool outside this repo; (2) play a real day: price follows real 1-minute bars, seconds and order flow generated; (3) drills on real days, planting order flow only where the real price fits; (4) replay the user's past trades. Steps 2–4 have no issues yet.
+  - Bars have no volume by price or side, so a real day's footprint cells would still be generated.
+  - 1-minute history seems to reach back only about 30–48 days (web sources, untested), so older bars are lost until #90 is built.
+  - No MCP server for now; keep the fetch code a library so one can be added.
+  - The repo is public: don't name the user's brokerage in files, issues or commits.
 - **★ Checkpoints:**
   - Chunk 20 (trade a session): passed.
   - Chunk 22 (review a replay): open.
@@ -47,7 +55,7 @@ This was the build plan for the Footprint Lab, and all 23 chunks of it are built
 - **Never reproduced:** a correctly placed SPY stop that did not fire (noted on #73). A level typed on the Positions tab without pressing Set would explain it; the tab now says "Not set yet".
 - **Waiting on the user's eye:** the four event signatures in `?debug` (chunk 16). The fainter forming-candle zone (chunk 13) was never confirmed on screen. The user accepted how the S/R zones look (#62).
 - **S/R zones and reactions (#59, #62):** zones come from 3-minute candle wicks (§6.3); price holds, false-breaks or breaks out at them. Settings are in `symbols/spy.json`, edited by hand; bad values are rejected with a message in the lab panel. `SessionData.reactions` records each one (`?debug` shades them in orange). About 7 a day; daily volume about 7% over target. Defaults were measured, not given: a wick of 5+ ticks is a touch, minor 5 touches, major 12 (the first 3 and 5 made nearly every price a major level).
-- **Open issues, on hold:** volume calibration against real charts (#31) and iceberg tuning (#66), both waiting on real samples; case replay from a chart image (#34), not approved.
+- **Open issues, on hold:** volume calibration against real charts (#31) and iceberg tuning (#66), both waiting on real samples; case replay from a chart image (#34), not approved. #90 is described above.
 - **Crosshair (#83):** `chart/crosshair.ts` decides what shows, `chart/layers/crosshair.ts` draws it, over everything else.
 - **Decided against:** changing the UA rule to one-sided extremes (#48, closed). UA stays "both sides traded at the high or low" (§6.2).
 - **Trying things out:** pick 30× in the lab panel to reach later market time quickly; **Drill now** shows an event without waiting; add `?debug` to the address to see them all.
