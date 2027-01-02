@@ -188,6 +188,41 @@ describe('orders', () => {
   });
 });
 
+describe('flatten', () => {
+  it.each([
+    ['a single option', [call(50_000)]],
+    ['a debit spread', debit],
+    ['a credit spread', credit],
+  ])('closes %s at market in one order', (_, legs) => {
+    const { broker, account, to } = setup();
+    broker.open(legs, 2, { stop: { on: 'underlying', price: 49_000 } });
+    to(1);
+    const { id } = first(broker.positions);
+    const resting = broker.close(id, { limit: 100_000 });
+    broker.flatten(id);
+    broker.flatten(id);
+    expect(resting.status).toBe('cancelled');
+    expect(broker.orders.filter((o) => o.status === 'working')).toHaveLength(1);
+    to(2);
+    expect(broker.positions).toEqual([]);
+    expect(account.trades).toMatchObject([{ contracts: 2, closedSec: 2, reason: 'order' }]);
+  });
+
+  it('all: leaves no position and no working order', () => {
+    const { broker, account, to } = setup();
+    broker.open([call(50_000)], 1);
+    broker.open(credit, 1);
+    to(1);
+    const waiting = broker.open([put(50_000)], 1, { limit: 0 });
+    broker.flattenAll();
+    to(2);
+    expect(broker.positions).toEqual([]);
+    expect(broker.orders.filter((o) => o.status === 'working')).toEqual([]);
+    expect(waiting.status).toBe('cancelled');
+    expect(account.trades).toHaveLength(2);
+  });
+});
+
 describe('stops and targets', () => {
   it('watch the underlying, and one cancels the other', () => {
     const { broker, account, to } = setup(step(30, 49_900));

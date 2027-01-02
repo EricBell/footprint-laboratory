@@ -23,3 +23,13 @@ export function formatCountdown(barSeconds: number, sec: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
 }
+
+/** Cents as dollars: `$1,234.50`, `-$45.00`; with `signed`, `+$45.00`. */
+export function formatMoney(cents: number, signed = false): string {
+  const dollars = (Math.abs(cents) / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const sign = Math.round(cents) < 0 ? '-' : signed ? '+' : '';
+  return `${sign}$${dollars}`;
+}

@@ -18,6 +18,11 @@ export interface PlaybackStore {
   pause(): void;
   resume(): void;
   stop(): void;
+  /**
+   * Called with each new run's controller before it starts, to subscribe to it.
+   * The run ends (`onState`) when it is stopped or another session is loaded.
+   */
+  onRun(listener: (controller: PlaybackController) => void): () => void;
 }
 
 export function createPlaybackStore(
@@ -27,6 +32,7 @@ export function createPlaybackStore(
 ) {
   let controller: PlaybackController | null = null;
   let unsubscribe = () => {};
+  const runListeners = new Set<(controller: PlaybackController) => void>();
 
   /** Drops the current run without it reporting back. */
   const discard = () => {
@@ -54,7 +60,12 @@ export function createPlaybackStore(
         onTick: (sec) => set({ sec }),
         onState: (next) => set({ state: next }),
       });
+      for (const listener of runListeners) listener(controller);
       controller.start();
+    },
+    onRun(listener) {
+      runListeners.add(listener);
+      return () => void runListeners.delete(listener);
     },
     pause: () => controller?.pause(),
     resume: () => controller?.resume(),

@@ -10,3 +10,4 @@ export * from './strip';
 export * from './watermark';
 export * from './zones';
 export * from './bubbles';
+export * from './trades';
